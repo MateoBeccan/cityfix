@@ -1,236 +1,148 @@
 import { useEffect, useState } from "react";
+import { Bell, CheckCircle2, Heart, MessageCircle, Trash2 } from "lucide-react";
 import api from "../axios";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Bell,
-  Info,
-  CheckCircle,
-  MessageCircle,
-  Trash2,
-  Eye,
-  Heart,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+import Button from "../Button";
+import EmptyState from "../EmptyState";
+import Dialog from "../components/Dialog";
+import { LoadingState, PageHeading } from "../components/Workspace";
+import { useToast } from "../ToastProvider";
 
-const NotificationsPage = () => {
+const icons = {
+  ESTADO: <CheckCircle2 size={21} aria-hidden="true" />,
+  COMENTARIO: <MessageCircle size={21} aria-hidden="true" />,
+  SISTEMA: <Heart size={21} aria-hidden="true" />,
+};
+
+export default function NotificationsPage() {
+  const { showToast } = useToast();
   const [notifications, setNotifications] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState(false);
   const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
+  const [failedPage, setFailedPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
 
-  // 🔹 Cargar notificaciones paginadas
-  const loadNotifications = async (pageNum = 0) => {
+  const loadNotifications = async (pageNum = 0, signal) => {
+    setLoading(true);
+    setError(false);
     try {
-      setLoading(true);
-      const res = await api.get(`/api/notifications/paged?page=${pageNum}&size=10`);
-      
-      if (pageNum === 0) {
-        setNotifications(res.data.content);
-      } else {
-        setNotifications(prev => [...prev, ...res.data.content]);
-      }
-      
-      setTotalPages(res.data.totalPages);
+      const res = await api.get(`/api/notifications/paged?page=${pageNum}&size=10`, { signal });
+      setNotifications((items) => pageNum === 0 ? res.data.content : [...items, ...res.data.content]);
       setHasMore(!res.data.last);
       setPage(pageNum);
-    } catch (err) {
-      console.error("Error al cargar notificaciones:", err);
+    } catch {
+      if (!signal?.aborted) {
+        setFailedPage(pageNum);
+        setError(true);
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
-  // 🔹 Al abrir una notificación → marcar como leída + abrir modal
-  const openNotification = async (n) => {
-    setSelected(n);
-    try {
-      await api.post(`/api/notifications/${n.id}/read`);
-      loadNotifications();
-    } catch (err) {
-      console.error("Error al marcar como leída:", err);
-    }
-  };
-
-  // 🔹 Al cargar la página → cargar notificaciones
   useEffect(() => {
-    loadNotifications(0);
+    const request = new AbortController();
+    loadNotifications(0, request.signal);
+    return () => request.abort();
   }, []);
 
-  // 🔹 Limpiar todas las notificaciones
+  const openNotification = async (notification) => {
+    setSelected(notification);
+    try {
+      await api.post(`/api/notifications/${notification.id}/read`);
+      setNotifications((items) => items.map((item) => item.id === notification.id ? { ...item, leido: true } : item));
+    } catch {
+      showToast("No pudimos marcar la notificación como leída.", "error");
+    }
+  };
+
   const clearAll = async () => {
+    setUpdating(true);
     try {
       await api.post("/api/notifications/clear");
       setNotifications([]);
       setPage(0);
       setHasMore(false);
-    } catch (err) {
-      console.error("Error al limpiar notificaciones:", err);
+      setConfirmClear(false);
+      showToast("Notificaciones eliminadas.", "success");
+    } catch {
+      setConfirmClear(false);
+      showToast("No pudimos eliminar las notificaciones.", "error");
+    } finally {
+      setUpdating(false);
     }
   };
 
-  // 🔹 Marcar todas como leídas
   const markAllRead = async () => {
+    setUpdating(true);
     try {
       await api.post("/api/notifications/mark-all-read");
-      setNotifications(prev => prev.map(n => ({ ...n, leido: true })));
-    } catch (err) {
-      console.error("Error al marcar como leídas:", err);
-    }
-  };
-
-  // 🔹 Íconos según tipo (Enum en backend)
-  const icons = {
-    ESTADO: <CheckCircle className="text-blue-600" />,
-    COMENTARIO: <MessageCircle className="text-green-600" />,
-    SISTEMA: <Heart className="text-red-500" />,
-  };
-  
-  // Cargar más notificaciones
-  const loadMore = () => {
-    if (hasMore && !loading) {
-      loadNotifications(page + 1);
+      setNotifications((items) => items.map((item) => ({ ...item, leido: true })));
+    } catch {
+      showToast("No pudimos marcar las notificaciones como leídas.", "error");
+    } finally {
+      setUpdating(false);
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto mt-10 space-y-8">
-      {/* HEADER */}
-      <div className="flex justify-between items-center">
-        <div className="flex gap-3 items-center">
-          <Bell className="w-9 h-9 text-blue-600" />
-          <h1 className="text-3xl font-bold text-gray-900">Notificaciones</h1>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            onClick={markAllRead}
-            className="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200"
-          >
-            Marcar todas como leídas
-          </button>
-
-          <button
-            onClick={clearAll}
-            className="px-3 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 flex items-center gap-1"
-          >
-            <Trash2 size={18} /> Limpiar
-          </button>
-        </div>
-      </div>
-
-      {/* LISTA */}
-      <div className="space-y-4">
-        {loading && notifications.length === 0 ? (
-          <div className="text-center py-8">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Cargando notificaciones...</p>
+    <div className="cf-feed">
+      <PageHeading title="Notificaciones" description="Consultá las novedades de tus reclamos y de CityFix." action={
+        notifications.length > 0 && (
+          <div className="cf-actions">
+            <Button variant="secondary" disabled={updating} onClick={markAllRead}>Marcar todas como leídas</Button>
+            <Button variant="outline" disabled={updating} onClick={() => setConfirmClear(true)}><Trash2 size={17} aria-hidden="true" /> Limpiar</Button>
           </div>
-        ) : notifications.length === 0 ? (
-          <div className="text-center py-12">
-            <Bell className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-gray-600 mb-2">No hay notificaciones</h3>
-            <p className="text-gray-500">Cuando tengas nuevas notificaciones aparecerán aquí.</p>
-          </div>
-        ) : (
-          notifications.map((n) => (
-            <motion.div
-              key={n.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`flex items-center gap-4 bg-white p-5 rounded-xl shadow border transition cursor-pointer hover:shadow-md ${
-                n.leido ? 'border-gray-200' : 'border-blue-200 bg-blue-50/30'
-              }`}
-              onClick={() => openNotification(n)}
-            >
-              <div className="w-12 h-12 flex items-center justify-center bg-gray-100 rounded-full">
-                {icons[n.tipo]}
-              </div>
-
-              <div className="flex-1">
-                <p className="font-semibold text-gray-900">{n.titulo}</p>
-                <p className="text-sm text-gray-700 line-clamp-2">{n.mensaje}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <p className="text-xs text-gray-500">
-                    {new Date(n.fecha).toLocaleString("es-AR")}
-                  </p>
-                  {n.reclamoTitulo && (
-                    <span className="text-xs bg-gray-100 px-2 py-1 rounded">
-                      {n.reclamoTitulo}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {!n.leido && (
-                <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-              )}
-            </motion.div>
-          ))
+        )
+      } />
+      <section className="cf-panel overflow-hidden" aria-label="Bandeja de notificaciones">
+        {notifications.length > 0 && (
+          <ul className="cf-notifications">
+            {notifications.map((notification) => (
+              <li key={notification.id}>
+                <button type="button" onClick={() => openNotification(notification)}>
+                  <span className="cf-section-icon">{icons[notification.tipo] || <Bell size={21} aria-hidden="true" />}</span>
+                  <span className="min-w-0">
+                    <strong className="block">{notification.titulo}</strong>
+                    <span className="block truncate text-gray-600">{notification.mensaje}</span>
+                    <time dateTime={notification.fecha} className="text-sm text-gray-600">{new Date(notification.fecha).toLocaleString("es-AR")}</time>
+                    {notification.reclamoTitulo && <span className="block text-sm text-gray-600">{notification.reclamoTitulo}</span>}
+                  </span>
+                  {!notification.leido && <span className="cf-status" data-status="resolved">Sin leer</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-        
-        {/* Botón Cargar Más */}
-        {hasMore && notifications.length > 0 && (
-          <div className="text-center py-4">
-            <button
-              onClick={loadMore}
-              disabled={loading}
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2 mx-auto"
-            >
-              {loading ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-              ) : (
-                <ChevronRight className="w-4 h-4" />
-              )}
-              {loading ? 'Cargando...' : 'Cargar más'}
-            </button>
+        {loading && <LoadingState label="Cargando notificaciones…" />}
+        {error && (
+          <div role="alert">
+            <EmptyState title="No pudimos cargar las notificaciones" action={<Button onClick={() => loadNotifications(failedPage)}>Reintentar</Button>} />
           </div>
         )}
-      </div>
-
-      {/* MODAL DETALLE */}
-      <AnimatePresence>
-        {selected && (
-          <motion.div
-            className="fixed inset-0 bg-black/40 flex justify-center items-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              className="bg-white p-8 rounded-xl shadow-lg w-[450px]"
-              initial={{ y: 40 }}
-              animate={{ y: 0 }}
-              exit={{ y: 40 }}
-            >
-              <h2 className="text-xl font-bold text-gray-900 mb-4 flex gap-2 items-center">
-                <Eye /> Detalle de Notificación
-              </h2>
-
-              <p className="text-lg font-semibold text-gray-800 mb-2">
-                {selected.titulo}
-              </p>
-
-              <p className="text-gray-700">{selected.mensaje}</p>
-
-              <p className="text-sm text-gray-500 mt-4">
-                {new Date(selected.fecha).toLocaleString("es-AR")}
-              </p>
-
-              <button
-                onClick={() => setSelected(null)}
-                className="mt-6 w-full py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-              >
-                Cerrar
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        {!loading && !error && notifications.length === 0 && <EmptyState icon={Bell} title="No hay notificaciones" description="Cuando tengas novedades, van a aparecer acá." />}
+      </section>
+      {hasMore && !loading && !error && notifications.length > 0 && (
+        <div className="mt-4 text-center"><Button variant="secondary" onClick={() => loadNotifications(page + 1)}>Cargar más</Button></div>
+      )}
+      {selected && (
+        <Dialog title={selected.titulo} onClose={() => setSelected(null)}>
+          <p>{selected.mensaje}</p>
+          <time className="mt-3 block text-sm text-gray-600" dateTime={selected.fecha}>{new Date(selected.fecha).toLocaleString("es-AR")}</time>
+        </Dialog>
+      )}
+      {confirmClear && (
+        <Dialog title="Limpiar notificaciones" onClose={() => { if (!updating) setConfirmClear(false); }}>
+          <p>Se eliminarán todas las notificaciones de tu bandeja.</p>
+          <div className="cf-actions mt-5">
+            <Button autoFocus variant="secondary" disabled={updating} onClick={() => setConfirmClear(false)}>Cancelar</Button>
+            <Button variant="danger" loading={updating} onClick={clearAll}>Eliminar notificaciones</Button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
-};
-
-export default NotificationsPage;
+}

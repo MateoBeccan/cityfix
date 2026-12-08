@@ -1,299 +1,116 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { Bell, ChevronDown, LogOut, Menu, UserRound, X } from "lucide-react";
 import { useAuth } from "./AuthContext";
-import { motion, AnimatePresence } from "framer-motion";
-import { useState, useRef, useEffect } from "react";
 import api from "./axios";
 import logo from "./assets/logo_cityfix.png";
 
-const Navbar = () => {
+export default function Navbar() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const [openMenu, setOpenMenu] = useState(false);
-  const [openMobile, setOpenMobile] = useState(false);
+  const { pathname } = useLocation();
+  const [disclosure, setDisclosure] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const header = useRef(null);
+  const mobileToggle = useRef(null);
+  const accountToggle = useRef(null);
+  const mobileId = useId();
+  const accountId = useId();
+  const openMenu = disclosure?.pathname === pathname ? disclosure?.menu : null;
+  const role = { CIUDADANO: "Ciudadanía", OPERADOR: "Operación", ADMIN: "Administración" }[user?.role];
 
-  const menuRef = useRef(null);
-  const mobileRef = useRef(null);
-
-  // 🧠 Helpers de rol
-  const isCitizen = user?.role === "CIUDADANO";
-  const isAdmin = user?.role === "ADMIN";
-  const isOperator = user?.role === "OPERADOR";
-
-  const getDashboardLabel = () => {
-    if (isAdmin) return "Panel Administrador";
-    if (isOperator) return "Panel Operador";
-    if (isCitizen) return "Panel Ciudadano";
-    return "Panel";
-  };
-
-  const getDashboardPath = () => {
-    if (isAdmin) return "/dashboard";          // ajusta si tu ruta es distinta
-    if (isOperator) return "/dashboard";    // ajusta si tu ruta es distinta
-    return "/dashboard";                   // ciudadano por defecto
-  };
-
-  // Notificaciones no leídas
   useEffect(() => {
-    if (user) {
-      api
-        .get("/api/notifications/unread-count")
-        .then((res) => setUnreadCount(res.data))
-        .catch(() => {});
-    }
-  }, [user]);
+    if (!user) return;
+    const request = new AbortController();
+    api.get("/api/notifications/unread-count", { signal: request.signal })
+      .then(({ data }) => setUnreadCount(data))
+      .catch(() => {});
+    return () => request.abort();
+  }, [user, pathname]);
 
-  // Logout
-  const handleLogout = () => {
-    logout("/"); // Redirige a landing page
-  };
-
-  // Cerrar dropdowns si se hace click afuera
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setOpenMenu(false);
-      }
-      if (mobileRef.current && !mobileRef.current.contains(e.target)) {
-        setOpenMobile(false);
-      }
+    if (!openMenu) return;
+    const onPointerDown = (event) => {
+      if (!header.current?.contains(event.target)) setDisclosure(null);
     };
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      setDisclosure(null);
+      (openMenu === "mobile" ? mobileToggle : accountToggle).current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const close = () => setDisclosure(null);
+  const toggle = (menu) => setDisclosure(openMenu === menu ? null : { menu, pathname });
+  const signOut = () => {
+    close();
+    logout("/");
+  };
+
+  const links = (
+    <>
+      <NavLink to="/feed" onClick={close}>Reclamos públicos</NavLink>
+      {user && <NavLink to="/dashboard" onClick={close}>Mi panel</NavLink>}
+      {user?.role === "CIUDADANO" && <NavLink to="/claims" end onClick={close}>Mis reclamos</NavLink>}
+    </>
+  );
+  const authLinks = (
+    <>
+      <Link to="/login" className="cf-button cf-button--plain" onClick={close}>Iniciar sesión</Link>
+      <Link to="/register" className="cf-button" onClick={close}>Crear cuenta</Link>
+    </>
+  );
 
   return (
-    <motion.nav
-      className="fixed top-0 left-0 z-[9999] w-full bg-white/90 backdrop-blur-xl border-b border-gray-200 shadow-sm"
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex justify-between items-center">
-
-        {/* ---------- LOGO ---------- */}
-        <Link to="/" className="flex items-center gap-2">
-          <img
-            src={logo}
-            alt="CityFix Logo"
-            className="w-10 h-10 rounded-full shadow border-2 border-blue-500"
-          />
-          <span className="text-xl font-semibold text-blue-700 tracking-tight">
-            CityFix
-          </span>
+    <header className="cf-header" ref={header}>
+      <a className="cf-skip" href="#contenido">Saltar al contenido</a>
+      <div className="cf-container cf-header-inner">
+        <Link className="cf-brand" to="/" onClick={close}>
+          <img src={logo} alt="" width="34" height="34" />
+          CityFix
         </Link>
-
-        {/* ---------- DESKTOP MENU ---------- */}
-        <div className="hidden md:flex items-center gap-6 text-gray-700">
-
-          {/* ENLACE A PANEL (para cualquier rol logueado) */}
-          {user && (
-            <Link
-              to={getDashboardPath()}
-              className="hover:text-blue-600 font-medium transition"
-            >
-              {getDashboardLabel()}
-            </Link>
-          )}
-
-          {/* RECLAMOS PÚBLICOS */}
-          <Link
-            to="/feed"
-            className="hover:text-blue-600 font-medium transition"
-          >
-            Reclamos Públicos
-          </Link>
-
-          {/* NOTIFICACIONES */}
-          {user && (
-            <Link to="/notifications" className="relative">
-              <span className="text-2xl">🔔</span>
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-2 bg-red-600 text-white text-xs rounded-full px-1.5 py-0.5">
-                  {unreadCount}
-                </span>
-              )}
-            </Link>
-          )}
-
-          {/* LOGIN / REGISTER */}
-          {!user && (
+        <nav aria-label="Navegación principal" className="cf-nav">{links}</nav>
+        <div className="cf-account">
+          {user ? (
             <>
-              <Link
-                to="/login"
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"
-              >
-                Iniciar sesión
+              <Link className="cf-icon-button cf-notification" to="/notifications" aria-label={unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : "Notificaciones"}>
+                <Bell size={20} aria-hidden="true" />
+                {unreadCount > 0 && <span aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
               </Link>
-
-              <Link
-                to="/register"
-                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg"
-              >
-                Registrarse
-              </Link>
-            </>
-          )}
-
-          {/* DROPDOWN DEL USUARIO */}
-          {user && (
-            <div className="relative" ref={menuRef}>
-              <button
-                onClick={() => setOpenMenu((p) => !p)}
-                className="flex items-center gap-2"
-              >
-                <div className="w-9 h-9 flex items-center justify-center bg-blue-100 text-blue-700 font-bold rounded-full shadow">
-                  {user.nombre?.[0]?.toUpperCase()}
+              <div className="relative">
+                <button type="button" className="cf-account-toggle" ref={accountToggle} aria-label="Menú de cuenta" aria-expanded={openMenu === "account"} aria-controls={accountId} onClick={() => toggle("account")}>
+                  <span className="cf-avatar" aria-hidden="true">{user.nombre?.[0]?.toUpperCase() || <UserRound size={16} />}</span>
+                  <span className="cf-account-role">{role}</span>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </button>
+                <div id={accountId} className="cf-account-menu" hidden={openMenu !== "account"}>
+                  <p>{user.nombre}</p>
+                  <Link to="/profile" onClick={close}><UserRound size={17} aria-hidden="true" /> Mi perfil</Link>
+                  <button type="button" onClick={signOut}><LogOut size={17} aria-hidden="true" /> Cerrar sesión</button>
                 </div>
-              </button>
-
-              <AnimatePresence>
-                {openMenu && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute right-0 mt-3 w-56 bg-white border border-gray-200 rounded-xl shadow-xl py-2"
-                  >
-                    <p className="px-4 py-2 text-gray-700 font-semibold border-b border-gray-100">
-                      {user.nombre}
-                    </p>
-
-                    <Link
-                      to="/profile"
-                      className="block px-4 py-2 text-gray-700 hover:bg-blue-50"
-                      onClick={() => setOpenMenu(false)}
-                    >
-                      Mi Perfil
-                    </Link>
-
-                    <button
-                      className="w-full text-left px-4 py-2 text-red-600 hover:bg-red-50"
-                      onClick={handleLogout}
-                    >
-                      Cerrar sesión
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
+              </div>
+            </>
+          ) : authLinks}
         </div>
-
-        {/* ---------- MOBILE BUTTON ---------- */}
-        <button
-          className="md:hidden p-2 rounded-lg hover:bg-gray-100"
-          onClick={() => setOpenMobile((p) => !p)}
-        >
-          <svg
-            className="w-7 h-7 text-blue-700"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            viewBox="0 0 24 24"
-          >
-            {openMobile ? (
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-            )}
-          </svg>
+        <button type="button" className="cf-icon-button cf-mobile-toggle" ref={mobileToggle} aria-label="Menú de navegación" aria-expanded={openMenu === "mobile"} aria-controls={mobileId} onClick={() => toggle("mobile")}>
+          {openMenu === "mobile" ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
         </button>
       </div>
-
-      {/* ---------- MOBILE MENU ---------- */}
-      <AnimatePresence>
-        {openMobile && (
-          <motion.div
-            ref={mobileRef}
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.15 }}
-            className="md:hidden bg-white shadow-lg border-t border-gray-200 py-4 px-4 space-y-4"
-          >
-            {user && (
-              <Link
-                to={getDashboardPath()}
-                onClick={() => setOpenMobile(false)}
-                className="block text-gray-800 text-lg font-medium"
-              >
-                🏠 {getDashboardLabel()}
-              </Link>
-            )}
-
-            <Link
-              to="/feed"
-              onClick={() => setOpenMobile(false)}
-              className="block text-gray-800 text-lg font-medium"
-            >
-              🌍 Reclamos Públicos
-            </Link>
-
-            {user && (
-              <Link
-                to="/notifications"
-                onClick={() => setOpenMobile(false)}
-                className="block text-gray-800 text-lg font-medium"
-              >
-                🔔 Notificaciones{" "}
-                {unreadCount > 0 && (
-                  <span className="ml-2 text-white bg-red-600 px-2 py-0.5 rounded-full text-xs">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            )}
-
-            {!user && (
-              <>
-                <Link
-                  to="/login"
-                  className="block bg-blue-600 text-white px-4 py-2 rounded-lg text-center"
-                  onClick={() => setOpenMobile(false)}
-                >
-                  Iniciar sesión
-                </Link>
-
-                <Link
-                  to="/register"
-                  className="block bg-green-600 text-white px-4 py-2 rounded-lg text-center"
-                  onClick={() => setOpenMobile(false)}
-                >
-                  Registrarse
-                </Link>
-              </>
-            )}
-
-            {user && (
-              <>
-                <Link
-                  to="/profile"
-                  onClick={() => setOpenMobile(false)}
-                  className="block text-gray-800 text-lg font-medium"
-                >
-                  👤 Mi Perfil
-                </Link>
-
-                <button
-                  className="w-full bg-red-600 text-white px-4 py-2 rounded-lg"
-                  onClick={() => {
-                    handleLogout();
-                    setOpenMobile(false);
-                  }}
-                >
-                  Cerrar sesión
-                </button>
-              </>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.nav>
+      <nav id={mobileId} className="cf-mobile-nav" aria-label="Navegación móvil" hidden={openMenu !== "mobile"}>
+        {links}
+        {user ? (
+          <>
+            <NavLink to="/notifications" onClick={close}>Notificaciones{unreadCount > 0 && ` (${unreadCount} sin leer)`}</NavLink>
+            <NavLink to="/profile" onClick={close}>Mi perfil</NavLink>
+            <button type="button" onClick={signOut}>Cerrar sesión</button>
+          </>
+        ) : authLinks}
+      </nav>
+    </header>
   );
-};
-
-export default Navbar;
+}

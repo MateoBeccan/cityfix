@@ -1,0 +1,25 @@
+# Explicit build context. Everything else, including .git, .env, credentials,
+# local databases, logs, screenshots and frontend dependencies, stays out.
+**
+!Dockerfile
+!pom.xml
+!src/
+!src/main/
+!src/main/java/
+!src/main/java/**
+!src/main/resources/
+!src/main/resources/**
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.log
+**/*.dump
+**/*.backup
+**/*.sql.aesgcm
+**/*.dpapi
+**/*.dpapi.json
+**/credentials*
+**/secrets*

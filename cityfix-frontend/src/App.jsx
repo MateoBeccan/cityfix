@@ -1,7 +1,9 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { ToastProvider } from "./ToastProvider";
 import Layout from "./Layout";
+import { LoadingState } from "./components/Workspace";
 
 // Páginas públicas
 import LandingPage from "./pages/LandingPage";
@@ -11,7 +13,6 @@ import Feed from "./pages/Feed";
 
 // Dashboards
 import DashboardCitizen from "./DashboardCitizen";
-import DashboardOperator from "./DashboardOperator";
 import DashboardAdmin from "./DashboardAdmin";
 
 // Admin
@@ -30,30 +31,27 @@ import ProfileEdit from "./ProfileEdit";
 // Notificaciones
 import NotificationsPage from "./pages/NotificationsPage";
 
+const DashboardOperator = lazy(() => import("./DashboardOperator"));
+
 function App() {
   const { user, loading } = useAuth();
 
   // ⏳ Mientras se valida la sesión
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Cargando...</p>
-        </div>
-      </div>
-    );
+    return <LoadingState label="Validando sesión…" />;
   }
 
   // Selecciona dashboard según rol
   const getDashboardComponent = () => {
     switch (user?.role) {
       case "OPERADOR":
-        return <DashboardOperator />;
+        return (<Suspense fallback={<LoadingState label="Cargando panel de operación…" />}><DashboardOperator /></Suspense>);
       case "ADMIN":
         return <DashboardAdmin />;
-      default:
+      case "CIUDADANO":
         return <DashboardCitizen />;
+      default:
+        return <Navigate to="/feed" replace />;
     }
   };
 
@@ -86,14 +84,18 @@ function App() {
               <Route path="/profile/edit" element={<ProfileEdit />} />
 
               {/* Reclamos */}
-              <Route path="/claims" element={<Claims />} />
-              <Route path="/claims/new" element={<NewClaim />} />
+              {user.role === "CIUDADANO" && <>
+                <Route path="/claims" element={<Claims />} />
+                <Route path="/claims/new" element={<NewClaim />} />
+              </>}
 
               {/* Admin */}
+              {user.role === "ADMIN" && <>
               <Route path="/admin/claims" element={<AdminClaims />} />
               <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="/admin/categories" element={<AdminCategories />} />
               <Route path="/admin/statuses" element={<AdminStatuses />} />
+              </>}
 
               {/* Ruta catch-all para usuarios logueados */}
               <Route path="*" element={<Navigate to="/dashboard" />} />

@@ -22,7 +22,9 @@ Swagger / OpenAPI 3
 
 🗄️ Database
 
-MySQL
+PostgreSQL + Flyway
+
+See the [local database setup and persistence tests](DATABASE_FIX_INSTRUCTIONS.md).
 
 🧩 Architecture
 
@@ -102,7 +104,9 @@ GET	/swagger-ui.html	API documentation via Swagger
 📖 Swagger Documentation
 
 The API is fully documented and accessible via Swagger UI:
-👉 http://localhost:8080/swagger-ui.html
+[Swagger UI](http://localhost:8080/swagger-ui.html)
+
+To try a protected operation, sign in through `POST /api/auth/login` and paste the returned `token` into **Authorize**. OpenAPI is also available as [JSON](http://localhost:8080/v3/api-docs) and [YAML](http://localhost:8080/v3/api-docs.yaml).
 
 🌍 About CityFix
 
@@ -114,13 +118,3 @@ Share and track public issues
 Support others’ claims through likes
 
 Discuss and collaborate on city improvements
-
-👨‍💻 Author
-
-Mateo Beccan
-📍 Rosario, Santa Fe, Argentina
-📧 mateobeccan@gmail.com
-
-🔗 LinkedIn
-
-🔗 GitHub

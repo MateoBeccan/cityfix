@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { PageHeading } from "./components/Workspace";
+import FormInput from "./FormInput";
+import Alert from "./Alert";
+import Button from "./Button";
 import { useAuth } from "./AuthContext";
-import api from "./axios";
+import api, { apiErrorMessage } from "./axios";
 import { useNavigate } from "react-router-dom";
 
 const ProfileEdit = () => {
@@ -16,6 +19,7 @@ const ProfileEdit = () => {
 
   const [errors, setErrors] = useState({});
   const [alert, setAlert] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   // ---------------------------
   // VALIDACIONES
@@ -66,8 +70,9 @@ const ProfileEdit = () => {
 
     if (!validate()) return; // ⛔ NO enviar si hay errores
 
+    setSaving(true);
     try {
-      const res = await api.put(`/api/users/update-profile`, formData);
+      const res = await api.put("/api/users/update-profile", { ...formData, password: formData.password || null });
 
       updateUserData({
         ...user,
@@ -77,7 +82,7 @@ const ProfileEdit = () => {
 
       setAlert({
         type: "success",
-        message: "Perfil actualizado correctamente 🎉",
+        message: "Perfil actualizado.",
       });
 
       setTimeout(() => navigate("/dashboard"), 1200);
@@ -86,9 +91,9 @@ const ProfileEdit = () => {
       setAlert({
         type: "error",
         message:
-          error.response?.data?.message ||
-          "No se pudo actualizar el perfil ❌",
+          apiErrorMessage(error, "No pudimos actualizar el perfil."),
       });
+      setSaving(false);
     }
   };
 
@@ -96,96 +101,21 @@ const ProfileEdit = () => {
   // RENDER
   // ---------------------------
   return (
-    <motion.div
-      className="max-w-xl mx-auto p-8 bg-white/80 rounded-2xl shadow-md mt-24 border border-blue-100"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-    >
-      <h2 className="text-3xl font-bold text-blue-700 mb-6">
-        Editar Perfil
-      </h2>
-
-      {alert && (
-        <div
-          className={`p-3 mb-4 rounded-lg ${
-            alert.type === "success"
-              ? "bg-green-100 text-green-700"
-              : "bg-red-100 text-red-700"
-          }`}
-        >
-          {alert.message}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-
-        {/* Nombre */}
-        <div>
-          <label className="text-sm font-medium">Nombre</label>
-          <input
-            type="text"
-            className={`w-full px-3 py-2 rounded-xl border ${
-              errors.nombre ? "border-red-500" : "border-gray-300"
-            }`}
-            value={formData.nombre}
-            onChange={(e) =>
-              setFormData({ ...formData, nombre: e.target.value })
-            }
-            required
-          />
-          {errors.nombre && (
-            <p className="text-red-600 text-sm mt-1">{errors.nombre}</p>
-          )}
-        </div>
-
-        {/* Email */}
-        <div>
-          <label className="text-sm font-medium">Email</label>
-          <input
-            type="email"
-            className={`w-full px-3 py-2 rounded-xl border ${
-              errors.email ? "border-red-500" : "border-gray-300"
-            }`}
-            value={formData.email}
-            onChange={(e) =>
-              setFormData({ ...formData, email: e.target.value })
-            }
-            required
-          />
-          {errors.email && (
-            <p className="text-red-600 text-sm mt-1">{errors.email}</p>
-          )}
-        </div>
-
-        {/* Contraseña */}
-        <div>
-          <label className="text-sm font-medium">
-            Nueva Contraseña (opcional)
-          </label>
-          <input
-            type="password"
-            className={`w-full px-3 py-2 rounded-xl border ${
-              errors.password ? "border-red-500" : "border-gray-300"
-            }`}
-            value={formData.password}
-            onChange={(e) =>
-              setFormData({ ...formData, password: e.target.value })
-            }
-          />
-          {errors.password && (
-            <p className="text-red-600 text-sm mt-1">{errors.password}</p>
-          )}
-        </div>
-
-        {/* Botón */}
-        <button
-          type="submit"
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-xl font-semibold shadow-md"
-        >
-          Guardar Cambios
-        </button>
-      </form>
-    </motion.div>
+    <div className="cf-form">
+      <PageHeading title="Mi perfil" description="Actualizá tus datos de acceso y contacto." />
+      <div className="cf-panel p-4 sm:p-7">
+        {alert && <Alert type={alert.type} message={alert.message} className="mb-5" />}
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+          <FormInput label="Nombre" required autoComplete="name" value={formData.nombre} error={errors.nombre}
+            onChange={(event) => setFormData({ ...formData, nombre: event.target.value })} />
+          <FormInput label="Correo electrónico" required type="email" autoComplete="email" value={formData.email} error={errors.email}
+            onChange={(event) => setFormData({ ...formData, email: event.target.value })} />
+          <FormInput label="Nueva contraseña (opcional)" type="password" autoComplete="new-password" value={formData.password} error={errors.password}
+            onChange={(event) => setFormData({ ...formData, password: event.target.value })} />
+          <Button type="submit" loading={saving} className="mt-2">{saving ? "Guardando…" : "Guardar cambios"}</Button>
+        </form>
+      </div>
+    </div>
   );
 };
 

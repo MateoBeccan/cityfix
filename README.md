@@ -23,7 +23,9 @@ Swagger / OpenAPI 3
 
 🗄️ Base de Datos
 
-MySQL
+PostgreSQL + Flyway
+
+Ver la [configuración local y las pruebas de persistencia](CITYFIX_POSTGRESQL_MIGRATION.md).
 
 🏗️ Arquitectura
 
@@ -79,7 +81,9 @@ POST	/api/auth/login	Inicio de sesión
 GET	/api/claims/my-claims	Reclamos del usuario autenticado
 PUT	/api/claims/{id}/status	Cambio de estado (Operador/Admin)
 GET	/api/claims/feed	Feed público con likes y comentarios
-GET	/swagger-ui.html	Documentación API interactiva
+GET	/swagger-ui.html	Documentación interactiva en el perfil local
+
+El [contrato OpenAPI del repositorio](CITYFIX_OPENAPI.json) incluye las rutas convencionales y de demostración. En el perfil local, Swagger UI permite probar la API y aceptar un token de `POST /api/auth/login` mediante **Authorize**. Los perfiles de despliegue mantienen Swagger UI deshabilitado.
 🎯 Características Implementadas
 
 ✅ Autenticación y autorización completa con JWT
@@ -99,13 +103,3 @@ GET	/swagger-ui.html	Documentación API interactiva
 🧭 Diseño visual unificado — navbar y estilo coherente con el resto del sistema
 
 🔄 Corrección de navegación — eliminación de doble barra en vistas internas
-
-
-👨‍💻 Autor
-
-Mateo Beccan
-📍 Rosario, Santa Fe, Argentina
-📧 mateobeccan@gmail.com
-
-🔗 [LinkedIn] https://www.linkedin.com/in/mateobeccan/
-

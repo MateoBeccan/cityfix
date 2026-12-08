@@ -4,18 +4,25 @@ import com.backend.cityfix.security.AuthService;
 import com.backend.cityfix.security.model.AuthRequest;
 import com.backend.cityfix.security.model.AuthResponse;
 import com.backend.cityfix.security.model.RegisterRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 
+import static com.backend.cityfix.config.OpenApiConfig.BAD_REQUEST;
+import static com.backend.cityfix.config.OpenApiConfig.SERVER_ERROR;
+
+@Tag(name = "Autenticación", description = "Registro de cuentas ciudadanas e inicio de sesión.")
 @RestController
+@Profile("!demo")
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
     private final AuthService authService;
@@ -24,67 +31,30 @@ public class AuthController {
         this.authService = authService;
     }
 
-    //  LOGIN
+    @Operation(summary = "Iniciar sesión",
+            description = "Acceso público. El token de respuesta se usa en Authorize.")
+    @ApiResponse(responseCode = "200",
+            description = "JWT emitido",
+            content = @Content(schema = @Schema(implementation = AuthResponse.class)))
+    @ApiResponse(responseCode = "400", ref = BAD_REQUEST)
+    @ApiResponse(responseCode = "401",
+            description = "Credenciales incorrectas, cuenta inexistente o desactivada",
+            content = @Content(examples = @ExampleObject(value = "{\"error\":\"Autenticación requerida o inválida\"}")))
+    @ApiResponse(responseCode = "500", ref = SERVER_ERROR)
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
-        try {
-            AuthResponse response = authService.login(request);
-            return ResponseEntity.ok(response);
-
-        } catch (BadCredentialsException e) {
-            // Contraseña incorrecta
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Bad credentials"));
-
-        } catch (UsernameNotFoundException e) {
-            // Usuario no encontrado
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "User not found"));
-
-        } catch (DisabledException e) {
-            // Usuario desactivado
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "User disabled"));
-
-        } catch (Exception e) {
-            // Error interno o de conexión
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Internal server error"));
-        }
+    public ResponseEntity<AuthResponse> login(@jakarta.validation.Valid @RequestBody AuthRequest request) {
+        return ResponseEntity.ok(authService.login(request));
     }
 
-    //  REGISTRO (Ciudadano por defecto)
+    @Operation(summary = "Registrar cuenta ciudadana",
+            description = "Acceso público. Crea una cuenta CIUDADANO y devuelve un JWT.")
+    @ApiResponse(responseCode = "201",
+            description = "Cuenta creada y JWT emitido",
+            content = @Content(schema = @Schema(implementation = AuthResponse.class)))
+    @ApiResponse(responseCode = "400", ref = BAD_REQUEST)
+    @ApiResponse(responseCode = "500", ref = SERVER_ERROR)
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
-        try {
-            AuthResponse response = authService.registerCitizen(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-
-        } catch (RuntimeException e) {
-            // Errores esperados (email duplicado, rol no encontrado, etc.)
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", e.getMessage()));
-
-        } catch (Exception e) {
-            // Errores generales
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Registration failed"));
-        }
-    }
-
-    //  Endpoint opcional para inicializar roles, estados y categorías
-    @PostMapping("/init")
-    public ResponseEntity<?> initSystem() {
-        try {
-            String rolesMsg = authService.initRoles();
-            String categoriesMsg = authService.initBasicCategories();
-            return ResponseEntity.ok(Map.of(
-                    "roles", rolesMsg,
-                    "categories", categoriesMsg
-            ));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<AuthResponse> register(@jakarta.validation.Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.registerCitizen(request));
     }
 }

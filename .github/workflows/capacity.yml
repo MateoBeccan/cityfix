@@ -1,0 +1,51 @@
+name: CityFix Linux capacity
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cityfix-capacity-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  capacity:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.label.name == 'run-capacity' &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           github.event.pull_request.head.ref == 'feature/cloud-demo-deployment') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Docker and cgroup
+        run: |
+          docker version
+          docker compose version
+          test "$(docker info --format '{{.CgroupVersion}}')" = 2
+      - name: Run ten cold starts and thirty minutes of load
+        env:
+          CITYFIX_CAPACITY_STARTS: '10'
+          CITYFIX_CAPACITY_SECONDS: '1800'
+        run: node infra/capacity/run.mjs
+      - name: Upload capacity results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cityfix-linux-capacity
+          path: |
+            target/cityfix-capacity-*/summary.json
+            target/cityfix-capacity-*/resources.ndjson
+            target/cityfix-capacity-*/backend-*.log
+          if-no-files-found: warn
+          retention-days: 14

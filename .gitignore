@@ -31,3 +31,24 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local configuration, credentials and database exports
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.dump
+*.backup
+*.sql.aesgcm
+*.dpapi
+*.dpapi.json
+/.cityfix-postgresql/
+/output/
+/.playwright-cli/
+/cityfix-frontend/dist/
+node_modules/
+*.log

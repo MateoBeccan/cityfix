@@ -1,157 +1,94 @@
 package com.backend.cityfix.controller;
 
+import com.backend.cityfix.config.PageLimits;
+import com.backend.cityfix.dto.AccountView;
 import com.backend.cityfix.dto.UpdateProfileDTO;
-import com.backend.cityfix.model.User;
+import com.backend.cityfix.dto.UserRequests;
+import com.backend.cityfix.security.AccountIdentity;
 import com.backend.cityfix.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
+import static com.backend.cityfix.config.OpenApiConfig.BEARER;
+import static com.backend.cityfix.config.OpenApiConfig.INVALID_INPUT;
+
+@Tag(name = "Usuarios", description = "Administración de cuentas y consulta o actualización del perfil propio.")
+@SecurityRequirement(name = BEARER)
 @RestController
 @RequestMapping("/api/users")
-@CrossOrigin(origins = "*")
+@RequiredArgsConstructor
 public class UserController {
-    
-    private final UserService service;
-    private final PasswordEncoder passwordEncoder;
-    
-    public UserController(UserService service, PasswordEncoder passwordEncoder) { 
-        this.service = service;
-        this.passwordEncoder = passwordEncoder;
-    }
+    private final UserService users;
 
+    @Operation(summary = "Listar usuarios", description = "ADMIN.")
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<User>> getAll() { 
-        return ResponseEntity.ok(service.getAll()); 
+    public List<AccountView> getAll(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "100") int size) {
+        return users.getAll(PageLimits.page(page, size, Sort.by("id")));
     }
 
+    @Operation(summary = "Consultar usuario", description = "ADMIN.")
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<User> getById(@PathVariable Long id) { 
-        return service.getById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build()); 
+    public AccountView getById(@PathVariable Long id) {
+        return users.getById(id);
     }
 
+    @Operation(summary = "Crear usuario a partir del ID de un rol", description = "ADMIN.")
+    @ApiResponse(responseCode = "400", ref = INVALID_INPUT)
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<User> create(@RequestBody User user) { 
-        return ResponseEntity.ok(service.save(user)); 
+    public AccountView create(@Valid @RequestBody UserRequests.Create request) {
+        return users.create(request);
     }
 
-    @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody UserUpdateRequest request) {
-        try {
-            User updatedUser = service.updateUser(id, request, passwordEncoder);
-            return ResponseEntity.ok(updatedUser);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(404).body(e.getMessage());
-        }
-    }
-
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> delete(@PathVariable Long id) { 
-        service.delete(id); 
-        return ResponseEntity.ok().build();
-    }
-    
-    // Crear usuario con rol específico
+    @Operation(summary = "Crear usuario a partir del nombre de un rol", description = "ADMIN.")
+    @ApiResponse(responseCode = "400", ref = INVALID_INPUT)
     @PostMapping("/create-with-role")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<User> createUserWithRole(@RequestBody CreateUserRequest request) {
-        return ResponseEntity.ok(service.createUserWithRole(request, passwordEncoder));
-    }
-    
-    // DTO para crear usuario con rol
-    public static class CreateUserRequest {
-        private String nombre;
-        private String email;
-        private String password;
-        private String roleName;
-        
-        // Getters y setters
-        public String getNombre() { return nombre; }
-        public void setNombre(String nombre) { this.nombre = nombre; }
-        
-        public String getEmail() { return email; }
-        public void setEmail(String email) { this.email = email; }
-        
-        public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
-        
-        public String getRoleName() { return roleName; }
-        public void setRoleName(String roleName) { this.roleName = roleName; }
+    public AccountView createWithRole(@Valid @RequestBody UserRequests.CreateWithRole request) {
+        return users.createWithRole(request);
     }
 
-    public static class UserUpdateRequest {
-        private String nombre;
-        private String email;
-        private String password;
-        private String roleId; // o roleName si lo preferís
-
-        public String getNombre() { return nombre; }
-        public void setNombre(String nombre) { this.nombre = nombre; }
-
-        public String getEmail() { return email; }
-        public void setEmail(String email) { this.email = email; }
-
-        public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
-
-        public String getRoleId() { return roleId; }
-        public void setRoleId(String roleId) { this.roleId = roleId; }
+    @Operation(summary = "Actualizar usuario", description = "ADMIN. Los campos omitidos conservan su valor.")
+    @ApiResponse(responseCode = "400", ref = INVALID_INPUT)
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public AccountView update(@PathVariable Long id, @Valid @RequestBody UserRequests.Update request) {
+        return users.updateUser(id, request);
     }
 
+    @Operation(summary = "Eliminar usuario", description = "ADMIN. Devuelve conflicto si la cuenta tiene registros asociados.")
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        users.delete(id);
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Consultar mi identidad y rol actual")
+    @GetMapping("/me")
+    public AccountView me(@Parameter(hidden = true) @AuthenticationPrincipal AccountIdentity account) {
+        return users.getById(account.id());
+    }
+
+    @Operation(summary = "Actualizar mi perfil", description = "Cualquier cuenta autenticada. La contraseña es opcional.")
+    @ApiResponse(responseCode = "400", ref = INVALID_INPUT)
     @PutMapping("/update-profile")
-    public ResponseEntity<?> updateProfile(@Valid @RequestBody UpdateProfileDTO dto, Authentication auth) {
-
-        User user = service.getByEmail(auth.getName())
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-
-        if (dto.getNombre() != null && !dto.getNombre().isBlank()) {
-            user.setNombre(dto.getNombre());
-        }
-
-        if (dto.getEmail() != null && !dto.getEmail().isBlank()) {
-            user.setEmail(dto.getEmail());
-        }
-
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-            user.setPassword(passwordEncoder.encode(dto.getPassword()));
-        }
-
-        service.save(user);
-
-        return ResponseEntity.ok(user);
+    public AccountView updateProfile(@Valid @RequestBody UpdateProfileDTO request,
+                                     @Parameter(hidden = true) @AuthenticationPrincipal AccountIdentity account) {
+        return users.updateProfile(account.id(), request);
     }
-    @RestControllerAdvice
-    public class ValidationHandler {
-
-        @ExceptionHandler(MethodArgumentNotValidException.class)
-        public ResponseEntity<?> handleValidationErrors(MethodArgumentNotValidException ex) {
-
-            Map<String, String> errors = new HashMap<>();
-
-            ex.getBindingResult().getFieldErrors().forEach(error ->
-                    errors.put(error.getField(), error.getDefaultMessage())
-            );
-
-            return ResponseEntity.badRequest().body(errors);
-        }
-    }
-
-
 }

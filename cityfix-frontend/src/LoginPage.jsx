@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { useAuth } from './AuthContext';
-import { Navigate, Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Button from './Button';
 import FormInput from './FormInput';
-import logo from './assets/logo_cityfix.png';
+import Navbar from './Navbar';
+import Footer from './Footer';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const { user, login } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
 
   // 🔹 Validación de email
@@ -48,30 +49,8 @@ const LoginPage = () => {
         return;
       }
 
-      // — Manejo de códigos de error del AuthContext
-      switch (result.error) {
-        case "invalid_credentials":
-          setError("Credenciales incorrectas. Verifica tu correo y contraseña.");
-          break;
-
-        case "user_not_found":
-          setError("El usuario no existe. Puedes registrarte para crear una cuenta.");
-          break;
-
-        case "user_disabled":
-          setError("Tu cuenta está desactivada. Contacta a soporte.");
-          break;
-
-        case "network_error":
-          setError("No se pudo conectar con el servidor. Verifica tu conexión.");
-          break;
-
-        default:
-          setError("Error desconocido al iniciar sesión.");
-      }
-
-    } catch (err) {
-      console.error(err);
+      setError(result.message);
+    } catch {
       setError('Error inesperado al iniciar sesión.');
     } finally {
       setLoading(false);
@@ -79,73 +58,28 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-
-          {/* Encabezado */}
-          <div className="text-center p-8 border-b border-gray-100">
-            <div className="flex justify-center mb-4">
-              <img
-                src={logo}
-                alt="CityFix logo"
-                className="w-16 h-16 rounded-full object-contain"
-              />
-            </div>
-            <h1 className="text-2xl font-bold text-gray-900">CityFix</h1>
-            <p className="text-gray-600 mt-2">Sistema de Gestión de Reclamos Urbanos</p>
-          </div>
-
-          {/* Formulario */}
-          <form onSubmit={handleSubmit} className="p-8 space-y-6">
-            <FormInput
-              label="Correo Electrónico"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="ejemplo@correo.com"
-            />
-
-            <FormInput
-              label="Contraseña"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              placeholder="Ingresa tu contraseña"
-            />
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-800">
-                {error}
-              </div>
-            )}
-
+    <div className="cf-shell">
+      <Navbar />
+      <main className="cf-auth" id="contenido" tabIndex={-1}>
+        <div className="cf-panel">
+          <header className="cf-auth-heading">
+            <h1>Iniciar sesión</h1>
+            <p>Entrá a tu cuenta para consultar tus reclamos.</p>
+          </header>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <FormInput label="Correo electrónico" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <FormInput label="Contraseña" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            {error && <p className="cf-error" role="alert">{error}</p>}
             <Button type="submit" loading={loading} className="w-full" size="lg">
-              Iniciar Sesión
+              {loading ? "Ingresando…" : "Iniciar sesión"}
             </Button>
           </form>
-
-          {/* Pie */}
-          <div className="px-8 py-4 bg-gray-50 border-t border-gray-100 text-center">
-            <p className="text-sm text-gray-600">
-              ¿No tienes cuenta?{' '}
-              <Link
-                to="/register"
-                className="text-blue-600 hover:text-blue-700 font-medium"
-              >
-                Regístrate aquí
-              </Link>
-            </p>
-          </div>
+          <p className="mt-5 text-sm text-gray-600">
+            ¿Todavía no tenés cuenta? <Link to="/register" className="cf-text-link">Creá una cuenta</Link>
+          </p>
         </div>
-
-        {/* Información adicional */}
-        <div className="mt-6 text-center text-xs text-gray-500">
-          <p>🔒 Conexión segura | 🏢 Portal oficial | 📞 Soporte 24/7</p>
-        </div>
-      </div>
+      </main>
+      <Footer />
     </div>
   );
 };

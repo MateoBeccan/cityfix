@@ -1,0 +1,11 @@
+title = "CityFix secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "cityfix-spring-literal-credential"
+description = "Literal password or signing key in a Spring properties file"
+path = '''(?i)(^|/)application(?:-[^/]+)?\.properties$'''
+regex = '''(?im)^[ \t]*(?:spring\.datasource\.password|jwt\.secret|cityfix\.demo\.secret)[ \t]*[:=][ \t]*([^\s$<{#][^\r\n]*)'''
+secretGroup = 1

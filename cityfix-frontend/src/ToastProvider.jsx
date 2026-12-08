@@ -1,33 +1,33 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { CheckCircle2, CircleAlert, Info, X } from "lucide-react";
 
 const ToastContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useToast = () => useContext(ToastContext);
 
-export const ToastProvider = ({ children }) => {
+export function ToastProvider({ children }) {
   const [message, setMessage] = useState(null);
+  const showToast = (text, type = "info") => setMessage({ text, type });
 
-  const showToast = (text, type = "info") => {
-    setMessage({ text, type });
-    setTimeout(() => setMessage(null), 3000);
-  };
+  useEffect(() => {
+    if (!message) return;
+    const timeout = setTimeout(() => setMessage(null), 6000);
+    return () => clearTimeout(timeout);
+  }, [message]);
+
+  const Icon = message?.type === "success" ? CheckCircle2 : message?.type === "info" ? Info : CircleAlert;
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {message && (
-        <div
-          className={`fixed bottom-6 right-6 px-4 py-2 rounded-md text-white shadow-lg transition-all ${
-            message.type === "error"
-              ? "bg-red-500"
-              : message.type === "success"
-              ? "bg-green-500"
-              : "bg-blue-500"
-          }`}
-        >
-          {message.text}
+        <div className="cf-toast" data-type={message.type}>
+          <Icon size={20} aria-hidden="true" className="shrink-0" />
+          <span className="flex-1" role={message.type === "error" ? "alert" : "status"}>{message.text}</span>
+          <button type="button" aria-label="Cerrar aviso" onClick={() => setMessage(null)}><X size={18} aria-hidden="true" /></button>
         </div>
       )}
     </ToastContext.Provider>
   );
-};
+}

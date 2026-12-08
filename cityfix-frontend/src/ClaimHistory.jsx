@@ -1,115 +1,51 @@
 import { useEffect, useState } from "react";
 import api from "./axios";
 import { useAuth } from "./AuthContext";
+import ListPagination, { LIST_PAGE_SIZE } from "./components/ListPagination";
 import Button from "./Button";
-import { X } from "lucide-react"; // ✅ icono bonito para cerrar
+import EmptyState from "./EmptyState";
+import StatusBadge from "./StatusBadge";
+import Dialog from "./components/Dialog";
+import { LoadingState } from "./components/Workspace";
 
-const ClaimHistory = ({ claimId, onClose }) => {
+export default function ClaimHistory({ claimId, onClose }) {
   const { token } = useAuth();
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [history, setHistory] = useState(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    // Evitar scroll del fondo al abrir modal
-    document.body.style.overflow = "hidden";
-    fetchHistory();
-    return () => {
-      document.body.style.overflow = "auto";
-    };
-  }, [claimId]);
-
-  const fetchHistory = async () => {
-    try {
-      const res = await api.get(`/api/claims/${claimId}/history`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setHistory(res.data);
-    } catch (error) {
-      console.error("Error al obtener historial:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100]">
-        <div className="bg-white rounded-xl p-6 flex flex-col items-center">
-          <div className="animate-spin h-10 w-10 border-b-2 border-blue-600 rounded-full mb-3"></div>
-          <p className="text-gray-600">Cargando historial...</p>
-        </div>
-      </div>
-    );
-  }
+    const request = new AbortController();
+    api.get(`/api/claims/${claimId}/history`, { signal: request.signal, params: { page, size: LIST_PAGE_SIZE }, headers: { Authorization: `Bearer ${token}` } })
+      .then(({ data }) => setHistory(data))
+      .catch(() => { if (!request.signal.aborted) setError(true); });
+    return () => request.abort();
+  }, [claimId, token, retry, page]);
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100]"
-      onClick={onClose}
-    >
-      {/* Evitamos cerrar si clickea dentro del modal */}
-      <div
-        className="relative bg-gradient-to-br from-white via-blue-50 to-green-50 rounded-2xl shadow-2xl max-w-2xl w-[90%] p-6 border border-blue-100 overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Botón de cierre flotante */}
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-gray-600 hover:text-blue-600 transition"
-          title="Cerrar"
-        >
-          <X size={22} />
-        </button>
-
-        <h2 className="text-2xl font-bold text-blue-700 mb-4">
-          🕓 Historial del Reclamo #{claimId}
-        </h2>
-
-        {history.length === 0 ? (
-          <p className="text-gray-600 text-center py-4">
-            No hay cambios registrados aún.
-          </p>
-        ) : (
-          <div className="max-h-[60vh] overflow-y-auto pr-2 space-y-4 scrollbar-thin scrollbar-thumb-blue-400 scrollbar-track-blue-100">
-            {history.map((item, index) => (
-              <div
-                key={index}
-                className="border-l-4 border-blue-600 bg-white p-4 rounded-lg shadow-sm hover:shadow-md transition-all"
-              >
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-blue-700">
-                    {item.status?.nombre}
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    {new Date(item.changedAt).toLocaleString()}
-                  </span>
-                </div>
-                <p className="text-sm text-gray-700 mt-1">
-                  <span className="font-medium">Por:</span>{" "}
-                  {item.changedBy?.nombre || "Desconocido"}
-                </p>
-                {item.description && (
-                  <p className="text-sm text-gray-600 mt-2 italic">
-                    📝 {item.description}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Botón cerrar en el pie */}
-        <div className="mt-6 text-right">
-          <Button
-            onClick={onClose}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg shadow-sm"
-          >
-            Cerrar historial
-          </Button>
+    <Dialog title={`Historial del reclamo #${claimId}`} onClose={onClose}>
+      {error ? (
+        <div role="alert">
+          <EmptyState title="No pudimos cargar el historial" action={<Button onClick={() => { setError(false); setRetry((value) => value + 1); }}>Reintentar</Button>} />
         </div>
-      </div>
-    </div>
+      ) : !history ? <LoadingState label="Cargando historial…" /> : history.length === 0 ? (
+        <EmptyState title="Todavía no hay cambios registrados" />
+      ) : (
+        <ol className="space-y-3">
+          {history.map((item, index) => (
+            <li key={item.id ?? index} className="cf-panel p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <StatusBadge status={item.status?.nombre} />
+                <time dateTime={item.changedAt} className="text-sm text-gray-600">{new Date(item.changedAt).toLocaleString("es-AR")}</time>
+              </div>
+              <p className="mt-2 text-sm">Actualizado por {item.changedBy?.nombre || "usuario desconocido"}</p>
+              {item.description && <p className="mt-2 text-gray-600">{item.description}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {!error && history && <ListPagination page={page} rows={history.length} onPageChange={setPage} />}
+    </Dialog>
   );
-};
-
-export default ClaimHistory;
+}

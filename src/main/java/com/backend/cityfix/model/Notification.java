@@ -22,7 +22,7 @@ public class Notification {
     private String titulo;
 
     // Mensaje detallado
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String mensaje;
 
     // Tipo: estado, comentario, sistema
@@ -38,9 +38,11 @@ public class Notification {
     @JoinColumn(name = "reclamo_id")
     private Claim reclamo;
 
+    @Builder.Default
     @Column(nullable = false)
     private boolean leido = false;
 
+    @Builder.Default
     @Column(nullable = false)
     private LocalDateTime fecha = LocalDateTime.now();
 }

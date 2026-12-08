@@ -1,37 +1,46 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import api from './axios';
+import api, { apiErrorMessage, isVersionConflict } from './axios';
+import ListPagination, { LIST_PAGE_SIZE } from "./components/ListPagination";
 import Button from './Button';
+import { Plus } from 'lucide-react';
+import { LoadingState, PageHeading } from './components/Workspace';
 import ClaimCard from './ClaimCard';
 import EmptyState from './EmptyState';
 
 const Claims = () => {
   const [claims, setClaims] = useState([]);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState('all');
 
-  useEffect(() => {
-    fetchClaims();
-  }, []);
-
-  const fetchClaims = async () => {
+  const fetchClaims = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
-      const response = await api.get('/api/claims/my-claims');
+      const response = await api.get('/api/claims/my-claims', { params: { page, size: LIST_PAGE_SIZE } });
       setClaims(response.data);
-    } catch (error) {
-      console.error('Error fetching claims:', error);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  };
+  }, [page]);
+
+  useEffect(() => {
+    fetchClaims();
+  }, [fetchClaims]);
 
   const handleDelete = async (claimId) => {
+    const claim = claims.find((item) => item.id === claimId);
+    if (!claim || !window.confirm("¿Eliminar este reclamo?")) return;
     try {
-      await api.delete(`/api/claims/${claimId}`);
+      await api.delete(`/api/claims/${claimId}`, { params: { version: claim.version } });
       setClaims(claims.filter(c => c.id !== claimId));
     } catch (error) {
-      console.error('Error deleting claim:', error);
-      alert('Error al eliminar el reclamo');
+      if (isVersionConflict(error)) await fetchClaims();
+      alert(apiErrorMessage(error, 'No pudimos eliminar el reclamo.'));
     }
   };
 
@@ -51,7 +60,7 @@ const Claims = () => {
   const filteredClaims = claims.filter(claim => {
     if (filter === 'all') return true;
 
-    const estado = normalize(claim.estado?.nombre);
+    const estado = normalize(claim.estado?.nombre || claim.estado);
     return estado === normalize(filter);
   });
 
@@ -60,9 +69,9 @@ const Claims = () => {
   // ----------------------------------------------
   const getFilterCounts = () => ({
     all: claims.length,
-    pendiente: claims.filter(c => normalize(c.estado?.nombre) === "pendiente").length,
-    "en proceso": claims.filter(c => normalize(c.estado?.nombre) === "en proceso").length,
-    resuelto: claims.filter(c => normalize(c.estado?.nombre) === "resuelto").length
+    pendiente: claims.filter(c => normalize(c.estado?.nombre || c.estado) === "pendiente").length,
+    "en proceso": claims.filter(c => normalize(c.estado?.nombre || c.estado) === "en proceso").length,
+    resuelto: claims.filter(c => normalize(c.estado?.nombre || c.estado) === "resuelto").length
   });
 
   const counts = getFilterCounts();
@@ -70,33 +79,20 @@ const Claims = () => {
   // ----------------------------------------------
   // LOADING
   // ----------------------------------------------
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-
-      {/* HEADER */}
-      <div className="bg-white rounded-xl shadow-sm p-4 md:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Mis Reclamos</h1>
-            <p className="text-gray-600">Gestiona tus reportes urbanos</p>
-          </div>
-          <Link to="/claims/new">
-            <Button className="w-full sm:w-auto">Nuevo Reclamo</Button>
-          </Link>
+    <div>
+      <PageHeading title="Mis reclamos" description="Consultá tus reportes y revisá su estado." action={
+        <Link to="/claims/new" className="cf-button"><Plus size={18} aria-hidden="true" /> Nuevo reclamo</Link>
+      } />
+      {loading ? <LoadingState label="Cargando tus reclamos…" /> : loadError ? (
+        <div className="cf-panel" role="alert">
+          <EmptyState title="No pudimos cargar tus reclamos" action={<Button onClick={fetchClaims}>Reintentar</Button>} />
         </div>
-      </div>
-
+      ) : (
+      <>
       {/* FILTERS */}
-      <div className="bg-white rounded-xl shadow-sm p-4">
-        <div className="flex flex-wrap gap-2">
+      <div className="cf-panel p-3 mb-5">
+        <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
           {[
             { key: 'all', label: 'Todos', count: counts.all },
             { key: 'pendiente', label: 'Pendientes', count: counts.pendiente },
@@ -105,11 +101,11 @@ const Claims = () => {
           ].map((f) => (
             <button
               key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}
+              className={`cf-button cf-button--sm ${
                 filter === f.key
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? ''
+                  : 'cf-button--secondary'
               }`}
             >
               {f.label} ({f.count})
@@ -120,7 +116,7 @@ const Claims = () => {
 
       {/* CLAIMS GRID */}
       {filteredClaims.length === 0 ? (
-        <div className="bg-white rounded-xl shadow-sm">
+        <div className="cf-panel">
           <EmptyState
             title="No hay reclamos"
             description={
@@ -129,22 +125,24 @@ const Claims = () => {
                 : `No tienes reclamos ${filter}.`
             }
             action={
-              <Link to="/claims/new">
-                <Button>Crear Reclamo</Button>
+              <Link to="/claims/new" className="cf-button">
+                Crear reclamo
               </Link>
             }
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredClaims.map((claim) => (
-            <ClaimCard
-              key={claim.id}
-              claim={claim}
-              onDelete={handleDelete}
-            />
+            <div key={claim.id}>
+              <ClaimCard claim={claim} />
+              <Button variant="secondary" onClick={() => handleDelete(claim.id)}>Eliminar reclamo</Button>
+            </div>
           ))}
         </div>
+      )}
+      <ListPagination page={page} rows={claims.length} onPageChange={setPage} />
+      </>
       )}
     </div>
   );
