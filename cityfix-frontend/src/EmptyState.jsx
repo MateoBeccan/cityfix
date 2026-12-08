@@ -1,17 +1,14 @@
-const EmptyState = ({ 
-  icon = "📝", 
-  title, 
-  description, 
-  action 
-}) => {
+import { Inbox } from "lucide-react";
+
+export default function EmptyState({ icon: Icon = Inbox, title, description, action }) {
   return (
-    <div className="text-center py-12">
-      <div className="text-6xl mb-4">{icon}</div>
-      <h3 className="text-lg font-medium text-gray-900 mb-2">{title}</h3>
-      <p className="text-gray-500 mb-6">{description}</p>
+    <div className="cf-empty">
+      <span className="cf-section-icon">
+        {typeof Icon === "string" ? <Inbox size={22} aria-hidden="true" /> : <Icon size={22} aria-hidden="true" />}
+      </span>
+      <h3>{title}</h3>
+      {description && <p>{description}</p>}
       {action}
     </div>
   );
-};
-
-export default EmptyState;
+}

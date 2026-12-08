@@ -25,10 +25,10 @@ public class NotificationService {
     public void notifyUser(Long userId, Long claimId, String mensaje) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
 
         Claim claim = claimRepository.findById(claimId)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
 
         Notification notification = Notification.builder()
                 .usuario(user)
@@ -65,20 +65,20 @@ public class NotificationService {
 
 
     // Listado de notificaciones con DTO
-    public List<NotificationDTO> getNotifications(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    public List<NotificationDTO> getNotifications(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
 
-        return notificationRepository.findByUsuarioOrderByFechaDesc(user)
+        return notificationRepository.findTop100ByUsuarioOrderByFechaDescIdDesc(user)
                 .stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
 
     // Listado paginado
-    public Page<NotificationDTO> getNotificationsPaged(String email, Pageable pageable) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    public Page<NotificationDTO> getNotificationsPaged(Long userId, Pageable pageable) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
 
         Page<Notification> notifications = notificationRepository.findByUsuarioOrderByFechaDesc(user, pageable);
         
@@ -90,17 +90,18 @@ public class NotificationService {
     }
 
     // Conteo de no leídas
-    public Long getUnreadCount(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    public Long getUnreadCount(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
 
         return notificationRepository.countByUsuarioAndLeidoFalse(user);
     }
 
     // Marcar todas como leídas
-    public void markAsRead(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    @org.springframework.transaction.annotation.Transactional
+    public void markAsRead(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
 
         notificationRepository.markAllAsRead(user.getId());
     }
@@ -120,38 +121,45 @@ public class NotificationService {
     }
 
 
-    public List<NotificationDTO> getUnreadNotifications(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-        return notificationRepository.findByUsuarioAndLeidoFalseOrderByFechaDesc(user)
+    public List<NotificationDTO> getUnreadNotifications(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        return notificationRepository.findTop100ByUsuarioAndLeidoFalseOrderByFechaDescIdDesc(user)
                 .stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
 
-    public Notification getNotification(Long id, String email) {
-        Notification n = notificationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Notificación no encontrada"));
+    public NotificationDTO getNotification(Long id, Long userId) {
+        return toDTO(requireOwnedNotification(id, userId));
+    }
 
-        if (!n.getUsuario().getEmail().equals(email))
-            throw new RuntimeException("No autorizado");
+    private Notification requireOwnedNotification(Long id, Long userId) {
+        Notification n = notificationRepository.findById(id)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+
+        if (!n.getUsuario().getId().equals(userId))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
 
         return n;
     }
 
-    public void markOneAsRead(Long id, String email) {
-        Notification n = getNotification(id, email);
+    @org.springframework.transaction.annotation.Transactional
+    public void markOneAsRead(Long id, Long userId) {
+        Notification n = requireOwnedNotification(id, userId);
         n.setLeido(true);
         notificationRepository.save(n);
     }
 
-    public void clearAll(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    @org.springframework.transaction.annotation.Transactional
+    public void clearAll(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         notificationRepository.deleteByUsuario(user);
     }
 
     // Eliminar notificaciones antiguas (más de 30 días)
+    @org.springframework.transaction.annotation.Transactional
     public void cleanOldNotifications() {
         LocalDateTime cutoff = LocalDateTime.now().minusDays(30);
         notificationRepository.deleteByFechaBefore(cutoff);

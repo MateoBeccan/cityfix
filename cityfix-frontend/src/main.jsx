@@ -1,18 +1,15 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { AuthProvider } from './AuthContext.jsx'
 import './index.css'
-import App from './App.jsx'
-import 'preline/preline';
+import CityFixRoot from './demo/CityFixRoot.jsx'
+import { MotionConfig } from 'framer-motion'
 
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
+      <MotionConfig reducedMotion="user"><CityFixRoot /></MotionConfig>
     </BrowserRouter>
   </StrictMode>,
 )

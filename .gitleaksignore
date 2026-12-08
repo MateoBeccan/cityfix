@@ -1,0 +1,6 @@
+# Owner-approved historical MySQL password findings; verified revoked (MySQL 1045).
+5268cbb66b869e5072515989cdfe69e3f1dcc66e:Documents/cityfix/src/main/resources/application.properties:cityfix-spring-literal-credential:12
+5268cbb66b869e5072515989cdfe69e3f1dcc66e:src/main/resources/application.properties:cityfix-spring-literal-credential:12
+# Owner-approved historical JWT findings; owner confirmed local-only execution.
+5268cbb66b869e5072515989cdfe69e3f1dcc66e:Documents/cityfix/src/main/resources/application.properties:cityfix-spring-literal-credential:26
+5268cbb66b869e5072515989cdfe69e3f1dcc66e:src/main/resources/application.properties:cityfix-spring-literal-credential:26

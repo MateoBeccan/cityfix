@@ -1,0 +1,5745 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CityFix API",
+    "description": "Contrato estático de CityFix. El perfil convencional conserva sus operaciones y JWT Bearer. El perfil exclusivo demo publica /api/demo/** y utiliza un JWT distinto. /api/demo/config está disponible en ambos perfiles. Las mutaciones versionadas usan la versión observada del reclamo.",
+    "version": "1.1"
+  },
+  "tags": [
+    {
+      "name": "Roles",
+      "description": "Administración del catálogo de roles."
+    },
+    {
+      "name": "Comunidad",
+      "description": "Comentarios y reacciones en reclamos."
+    },
+    {
+      "name": "Reclamos",
+      "description": "Creación, seguimiento y gestión de reclamos urbanos."
+    },
+    {
+      "name": "Autenticación",
+      "description": "Registro de cuentas ciudadanas e inicio de sesión."
+    },
+    {
+      "name": "Usuarios",
+      "description": "Administración de cuentas y consulta o actualización del perfil propio."
+    },
+    {
+      "name": "Notificaciones",
+      "description": "Consulta y gestión de notificaciones de la cuenta autenticada."
+    },
+    {
+      "name": "Feed",
+      "description": "Feed público y estadísticas de participación."
+    },
+    {
+      "name": "Categorías",
+      "description": "Consulta y administración del catálogo de categorías."
+    },
+    {
+      "name": "Estados",
+      "description": "Catálogo de estados que puede tener un reclamo."
+    },
+    {
+      "name": "Demostración",
+      "description": "Escenario sintético temporal. El JWT determina la sesión y PostgreSQL resuelve la perspectiva vigente."
+    }
+  ],
+  "paths": {
+    "/api/users/{id}": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Consultar usuario",
+        "description": "ADMIN.",
+        "operationId": "getById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Actualizar usuario",
+        "description": "ADMIN. Los campos omitidos conservan su valor.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Update"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Eliminar usuario",
+        "description": "ADMIN. Devuelve conflicto si la cuenta tiene registros asociados.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/users/update-profile": {
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Actualizar mi perfil",
+        "description": "Cualquier cuenta autenticada. La contraseña es opcional.",
+        "operationId": "updateProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/statuses/{id}": {
+      "get": {
+        "tags": [
+          "Estados"
+        ],
+        "summary": "Consultar estado",
+        "description": "OPERADOR o ADMIN.",
+        "operationId": "getStatusById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del estado",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Estados"
+        ],
+        "summary": "Guardar estado por ID",
+        "description": "ADMIN. El ID de la ruta identifica el estado que se guarda.",
+        "operationId": "updateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del estado",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Name"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Estado guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Estados"
+        ],
+        "summary": "Eliminar estado",
+        "description": "ADMIN.",
+        "operationId": "deleteStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del estado",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Solicitud de eliminación procesada"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/roles/{id}": {
+      "get": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Consultar rol",
+        "description": "ADMIN.",
+        "operationId": "getRoleById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del rol",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rol encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Guardar rol por ID",
+        "description": "ADMIN. El ID de la ruta identifica el rol que se guarda.",
+        "operationId": "updateRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del rol",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Name"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Rol guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Eliminar rol",
+        "description": "ADMIN.",
+        "operationId": "deleteRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del rol",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Solicitud de eliminación procesada"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/comments/{id}": {
+      "put": {
+        "tags": [
+          "Comunidad"
+        ],
+        "summary": "Editar comentario propio o moderar como ADMIN",
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Comunidad"
+        ],
+        "summary": "Eliminar comentario propio o moderar como ADMIN",
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/{id}": {
+      "get": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Consultar reclamo",
+        "description": "OPERADOR o ADMIN. CIUDADANO solo si el reclamo le pertenece.",
+        "operationId": "getClaimById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reclamo encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Editar un reclamo",
+        "description": "CIUDADANO o ADMIN titular. El servicio exige que el reclamo sea propio. Se actualizan título, descripción, ubicación e imagen. La versión del reclamo es obligatoria.",
+        "operationId": "updateClaim",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimEditRequest"
+              },
+              "example": {
+                "titulo": "Luminaria fuera de servicio",
+                "descripcion": "La luminaria de la esquina sigue apagada.",
+                "ubicacion": "Av. San Martín 450",
+                "imagenUrl": "https://example.com/evidencia.jpg",
+                "version": 0
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Reclamo actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClaimConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Eliminar un reclamo propio",
+        "description": "CIUDADANO titular del reclamo.",
+        "operationId": "deleteClaim",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reclamo eliminado"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClaimConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/{id}/status": {
+      "put": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Cambiar el estado de un reclamo",
+        "description": "OPERADOR o ADMIN. Registra el cambio en el historial.",
+        "operationId": "updateClaimStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Reclamo actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClaimConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/categories/{id}": {
+      "get": {
+        "tags": [
+          "Categorías"
+        ],
+        "summary": "Consultar categoría",
+        "description": "Cualquier cuenta autenticada.",
+        "operationId": "getCategoryById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID de la categoría",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categoría encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Categorías"
+        ],
+        "summary": "Guardar categoría por ID",
+        "description": "ADMIN. El ID de la ruta identifica la categoría que se guarda.",
+        "operationId": "updateCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID de la categoría",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Category"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Categoría guardada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Categorías"
+        ],
+        "summary": "Eliminar categoría",
+        "description": "ADMIN.",
+        "operationId": "deleteCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID de la categoría",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Solicitud de eliminación procesada"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Listar usuarios",
+        "description": "ADMIN.",
+        "operationId": "getAll",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Crear usuario a partir del ID de un rol",
+        "description": "ADMIN.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/users/create-with-role": {
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Crear usuario a partir del nombre de un rol",
+        "description": "ADMIN.",
+        "operationId": "createWithRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWithRole"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/statuses": {
+      "get": {
+        "tags": [
+          "Estados"
+        ],
+        "summary": "Listar estados",
+        "description": "OPERADOR o ADMIN.",
+        "operationId": "getAllStatuses",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estados disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Estados"
+        ],
+        "summary": "Crear estado",
+        "description": "ADMIN. El nombre debe ser único.",
+        "operationId": "createStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Name"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Estado guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/roles": {
+      "get": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Listar roles",
+        "description": "ADMIN.",
+        "operationId": "getAllRoles",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Crear rol",
+        "description": "ADMIN. El nombre debe ser único.",
+        "operationId": "createRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Name"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Rol guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Marcar una notificación como leída",
+        "description": "Cualquier cuenta autenticada, solo si la notificación le pertenece. Una notificación ajena o inexistente produce 404.",
+        "operationId": "markOneAsRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID de la notificación",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notificación actualizada"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/mark-all-read": {
+      "post": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Marcar todas mis notificaciones como leídas",
+        "description": "Cualquier cuenta autenticada.",
+        "operationId": "markAllAsRead",
+        "responses": {
+          "200": {
+            "description": "Notificaciones actualizadas"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/clear": {
+      "post": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Borrar todas mis notificaciones",
+        "description": "Cualquier cuenta autenticada.",
+        "operationId": "clearAll",
+        "responses": {
+          "200": {
+            "description": "Notificaciones eliminadas"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims": {
+      "get": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Listar reclamos",
+        "description": "OPERADOR o ADMIN.",
+        "operationId": "getAllClaims",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reclamos registrados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Crear reclamo",
+        "description": "CIUDADANO. Se asignan el usuario autenticado y el estado inicial Pendiente.",
+        "operationId": "createClaim",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Reclamo creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/{id}/like": {
+      "post": {
+        "tags": [
+          "Comunidad"
+        ],
+        "summary": "Alternar mi reacción al reclamo",
+        "description": "Cualquier cuenta autenticada. Agrega la reacción si todavía no existe, o la retira si ya existe.",
+        "operationId": "toggleLike",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reacción actualizada"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/{id}/comments": {
+      "get": {
+        "tags": [
+          "Comunidad"
+        ],
+        "summary": "Listar comentarios de un reclamo",
+        "description": "Acceso público. Los comentarios se devuelven del más reciente al más antiguo.",
+        "operationId": "getCommentsFromClaim",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comentarios del reclamo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommentDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Comunidad"
+        ],
+        "summary": "Publicar un comentario",
+        "description": "Cualquier cuenta autenticada. El comentario está sujeto a reglas de contenido.",
+        "operationId": "addComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Comentario publicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "tags": [
+          "Categorías"
+        ],
+        "summary": "Listar categorías",
+        "description": "Cualquier cuenta autenticada.",
+        "operationId": "getAllCategories",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categorías disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Categorías"
+        ],
+        "summary": "Crear categoría",
+        "description": "ADMIN. El nombre debe ser único.",
+        "operationId": "createCategory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Category"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Categoría guardada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Registrar cuenta ciudadana",
+        "description": "Acceso público. Crea una cuenta CIUDADANO y devuelve un JWT.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Cuenta creada y JWT emitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Iniciar sesión",
+        "description": "Acceso público. El token de respuesta se usa en Authorize.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "JWT emitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Consultar mi identidad y rol actual",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Listar mis notificaciones",
+        "description": "Cualquier cuenta autenticada. Orden descendente por fecha.",
+        "operationId": "getNotifications",
+        "responses": {
+          "200": {
+            "description": "Notificaciones de la cuenta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/{id}": {
+      "get": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Consultar una notificación",
+        "description": "Cualquier cuenta autenticada, solo si la notificación le pertenece. Una notificación ajena o inexistente produce 404.",
+        "operationId": "getNotificationById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID de la notificación",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalle de la notificación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/unread": {
+      "get": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Listar mis notificaciones sin leer",
+        "description": "Cualquier cuenta autenticada.",
+        "operationId": "getUnread",
+        "responses": {
+          "200": {
+            "description": "Notificaciones sin leer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/unread-count": {
+      "get": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Contar mis notificaciones sin leer",
+        "description": "Cualquier cuenta autenticada.",
+        "operationId": "getUnreadCount",
+        "responses": {
+          "200": {
+            "description": "Cantidad de notificaciones sin leer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "example": 3
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/paged": {
+      "get": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "summary": "Paginar mis notificaciones",
+        "description": "Cualquier cuenta autenticada. Orden descendente por fecha.",
+        "operationId": "getNotificationsPaged",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Índice de página, desde cero.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Cantidad de notificaciones por página, mayor que cero.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            },
+            "example": 10
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de notificaciones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageViewNotificationDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/{id}/history": {
+      "get": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Consultar historial de estados",
+        "description": "OPERADOR o ADMIN. CIUDADANO solo si el reclamo le pertenece.",
+        "operationId": "getClaimHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cambios de estado en orden descendente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/History"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/my-claims": {
+      "get": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Listar mis reclamos",
+        "description": "CIUDADANO. Devuelve únicamente los reclamos de la cuenta.",
+        "operationId": "getMyClaims",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reclamos propios",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/filter": {
+      "get": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Filtrar reclamos para seguimiento",
+        "description": "OPERADOR. Filtra por estado o categoría y permite elegir el orden.",
+        "operationId": "filterClaims",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "description": "Nombre del estado.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Pendiente"
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Nombre de la categoría.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Alumbrado Público"
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "description": "Propiedad del reclamo utilizada para ordenar.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "fechaCreacion"
+            },
+            "example": "fechaCreacion"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "asc aplica orden ascendente. Los demás valores aplican orden descendente.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "desc"
+            },
+            "example": "desc"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reclamos filtrados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/feed": {
+      "get": {
+        "tags": [
+          "Feed"
+        ],
+        "summary": "Consultar el feed público",
+        "description": "Acceso público. El JWT es opcional y personaliza el indicador likedByUser.",
+        "operationId": "getPublicFeed",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Índice de página, desde cero.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Cantidad de reclamos por página, mayor que cero.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            },
+            "example": 20
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "description": "Nombre del estado.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Pendiente"
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Nombre de la categoría.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Alumbrado Público"
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "description": "recientes ordena por fecha descendente. likes y comentados ordenan actualmente por ID descendente.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "recientes"
+            },
+            "example": "recientes"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de reclamos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageViewClaimDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ]
+      }
+    },
+    "/api/claims/feed/stats": {
+      "get": {
+        "tags": [
+          "Feed"
+        ],
+        "summary": "Consultar estadísticas del feed",
+        "description": "Acceso público.",
+        "operationId": "getFeedStats",
+        "responses": {
+          "200": {
+            "description": "Totales de reclamos, usuarios, comentarios y reacciones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "example": {
+                  "totalClaims": 42,
+                  "totalUsers": 15,
+                  "totalComments": 18,
+                  "totalLikes": 26
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/claims/operator/{id}": {
+      "delete": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Eliminar un reclamo como operador",
+        "description": "OPERADOR. Puede eliminar reclamos de otras cuentas.",
+        "operationId": "deleteClaimAsOperator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reclamo eliminado"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClaimConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/claims/admin/{id}": {
+      "delete": {
+        "tags": [
+          "Reclamos"
+        ],
+        "summary": "Eliminar un reclamo como administrador",
+        "description": "ADMIN. Puede eliminar reclamos de otras cuentas.",
+        "operationId": "deleteClaimAsAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID del reclamo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reclamo eliminado"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ClaimConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/demo/config": {
+      "get": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Consultar disponibilidad de la demo",
+        "operationId": "getDemoConfiguration",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoConfiguration"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "description": "Disponible en ambos perfiles."
+      }
+    },
+    "/api/demo/community": {
+      "get": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Explorar la comunidad ficticia",
+        "operationId": "getDemoCommunity",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DemoCommunityClaim"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "description": "Muestra fija sin datos de sesiones."
+      }
+    },
+    "/api/demo/sessions": {
+      "post": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Iniciar una práctica sin cuenta",
+        "operationId": "startDemoSession",
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoTicket"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "El inicio de sesiones está pausado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoPerspectiveRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/session/perspective": {
+      "put": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Cambiar de perspectiva",
+        "operationId": "switchDemoPerspective",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoTicket"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "description": "Conserva el escenario y revoca el JWT anterior al cambiar la perspectiva.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoPerspectiveRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/session/refresh": {
+      "post": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Renovar el JWT de práctica",
+        "operationId": "refreshDemoToken",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoTicket"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "description": "Requiere un JWT aún válido. Revoca el anterior y conserva el vencimiento de la sesión."
+      }
+    },
+    "/api/demo/session/reset": {
+      "post": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Restaurar el escenario inicial",
+        "operationId": "resetDemoSession",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoTicket"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "description": "Revoca el JWT anterior. Conserva el tiempo y las cuotas de uso acumuladas."
+      }
+    },
+    "/api/demo/session": {
+      "delete": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Finalizar y revocar la sesión",
+        "operationId": "endDemoSession",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación completada.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/demo/workspace": {
+      "get": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Consultar el escenario activo",
+        "operationId": "getDemoWorkspace",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoWorkspace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "description": "Los usuarios se incluyen solo para ADMIN y las notificaciones solo para CIUDADANO."
+      }
+    },
+    "/api/demo/claims": {
+      "get": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Listar reclamos de la sesión",
+        "operationId": "getDemoClaims",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DemoClaim"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DemoCategory"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DemoStatus"
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Crear un reclamo de práctica como Ciudadano",
+        "operationId": "createDemoClaim",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoClaimRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/claims/{id}": {
+      "get": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Consultar detalle, comentarios e historial visible",
+        "operationId": "getDemoClaim",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoClaimDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Editar un reclamo propio como Ciudadano",
+        "operationId": "editDemoClaim",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Versión obsoleta o conflicto de persistencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoEditClaimRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Eliminar un reclamo de práctica como Administrador",
+        "operationId": "deleteDemoClaim",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación completada.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Versión obsoleta o conflicto de persistencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "format": "int64"
+            }
+          }
+        ]
+      }
+    },
+    "/api/demo/claims/{id}/status": {
+      "put": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Cambiar estado y registrar observación como Operador",
+        "operationId": "changeDemoClaimStatus",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta de la demo.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Versión obsoleta o conflicto de persistencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoStatusRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/demo/claims/{id}/comments": {
+      "post": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Agregar un comentario predefinido como Ciudadano",
+        "operationId": "addDemoComment",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación completada.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoCommentRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/demo/claims/{id}/reaction": {
+      "put": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Establecer la reacción propia como Ciudadano",
+        "operationId": "setDemoReaction",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación completada.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoReactionRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/demo/notifications/{id}/read": {
+      "put": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Marcar una notificación propia como leída",
+        "operationId": "readDemoNotification",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación completada.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ]
+      }
+    },
+    "/api/demo/categories/{id}": {
+      "put": {
+        "tags": [
+          "Demostración"
+        ],
+        "summary": "Activar o pausar una categoría de práctica como Administrador",
+        "operationId": "setDemoCategory",
+        "security": [
+          {
+            "demoBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación completada.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Las respuestas de la demo no se almacenan en caché.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoCategoryRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DemoCategory"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Update": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "writeOnly": true
+          },
+          "roleId": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          }
+        }
+      },
+      "UpdateProfileDTO": {
+        "type": "object",
+        "description": "Datos del perfil de la cuenta autenticada.",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre con letras y espacios.",
+            "example": "Lucía Pérez",
+            "maxLength": 40,
+            "minLength": 2,
+            "pattern": "^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Nuevo correo de la cuenta.",
+            "example": "lucia@example.com",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Contraseña nueva opcional. Debe incluir una letra y un número.",
+            "maxLength": 72,
+            "minLength": 6,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).*$",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "nombre"
+        ]
+      },
+      "Name": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "nombre"
+        ]
+      },
+      "CatalogView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          }
+        }
+      },
+      "CommentRequestDTO": {
+        "type": "object",
+        "description": "Texto de un nuevo comentario.",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "Entre 3 y 500 caracteres tras quitar espacios de los extremos. Se aplican reglas de contenido.",
+            "example": "La luminaria sigue apagada esta noche.",
+            "maxLength": 500,
+            "minLength": 3
+          }
+        },
+        "required": [
+          "texto"
+        ]
+      },
+      "CommentDTO": {
+        "type": "object",
+        "description": "Comentario publicado, con fecha y autor.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 18
+          },
+          "texto": {
+            "type": "string",
+            "example": "La luminaria sigue apagada esta noche."
+          },
+          "fechaCreacion": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-20T19:05:00"
+          },
+          "usuarioId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 8
+          },
+          "usuarioNombre": {
+            "type": "string",
+            "example": "Julián Soto"
+          }
+        }
+      },
+      "ClaimEditRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titulo": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 5
+          },
+          "descripcion": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10
+          },
+          "ubicacion": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "imagenUrl": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0,
+            "pattern": "^(https?://.+\\.(jpg|jpeg|png|gif|webp))?$"
+          }
+        },
+        "required": [
+          "descripcion",
+          "titulo",
+          "version"
+        ]
+      },
+      "Author": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "ClaimView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "ubicacion": {
+            "type": "string"
+          },
+          "imagenUrl": {
+            "type": "string"
+          },
+          "fechaCreacion": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/CatalogView"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/CatalogView"
+          }
+        }
+      },
+      "StatusUpdateRequest": {
+        "type": "object",
+        "description": "Cambio de estado y motivo opcional.",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estadoNombre": {
+            "type": "string",
+            "description": "Nombre de un estado existente.",
+            "example": "En Proceso",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "descripcion": {
+            "type": "string",
+            "description": "Motivo que quedará registrado en el historial.",
+            "example": "Se derivó el reclamo al equipo de mantenimiento.",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "estadoNombre",
+          "version"
+        ]
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "descripcion": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "nombre"
+        ]
+      },
+      "Create": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "writeOnly": true
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleRef"
+          }
+        },
+        "required": [
+          "email",
+          "nombre",
+          "password",
+          "role"
+        ]
+      },
+      "RoleRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "CreateWithRole": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "writeOnly": true
+          },
+          "roleName": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "email",
+          "nombre",
+          "password",
+          "roleName"
+        ]
+      },
+      "ClaimRequestDTO": {
+        "type": "object",
+        "description": "Datos para crear un reclamo.",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Título breve del reclamo.",
+            "example": "Luminaria fuera de servicio",
+            "maxLength": 150,
+            "minLength": 5
+          },
+          "descripcion": {
+            "type": "string",
+            "description": "Detalle del problema observado.",
+            "example": "La luminaria de la esquina está apagada desde hace tres noches.",
+            "maxLength": 2000,
+            "minLength": 10
+          },
+          "ubicacion": {
+            "type": "string",
+            "description": "Dirección o referencia del lugar.",
+            "example": "Av. San Martín 450",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "imagenUrl": {
+            "type": "string",
+            "description": "URL de una imagen de referencia.",
+            "example": "https://example.com/evidencia.jpg",
+            "maxLength": 255,
+            "minLength": 0,
+            "pattern": "^(https?://.+\\.(jpg|jpeg|png|gif|webp))?$"
+          },
+          "categoriaId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "ID de una categoría existente.",
+            "example": 1
+          }
+        },
+        "required": [
+          "categoriaId",
+          "descripcion",
+          "titulo"
+        ]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "description": "Datos de registro de una cuenta ciudadana.",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre de la persona.",
+            "example": "Lucía Pérez",
+            "maxLength": 100,
+            "minLength": 2
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Correo disponible para registrar la cuenta.",
+            "example": "lucia@example.com",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Contraseña para la nueva cuenta.",
+            "maxLength": 72,
+            "minLength": 6,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "nombre",
+          "password"
+        ]
+      },
+      "AuthResponse": {
+        "type": "object",
+        "description": "Token emitido al iniciar sesión o registrar una cuenta.",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT firmado. Usalo en el encabezado Authorization como Bearer."
+          }
+        }
+      },
+      "AuthRequest": {
+        "type": "object",
+        "description": "Credenciales de una cuenta registrada.",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Correo de la cuenta.",
+            "example": "lucia@example.com",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Contraseña de la cuenta.",
+            "maxLength": 72,
+            "minLength": 0,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "AccountView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/CatalogView"
+          }
+        }
+      },
+      "NotificationDTO": {
+        "type": "object",
+        "description": "Resumen de una notificación de la cuenta.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 12
+          },
+          "titulo": {
+            "type": "string",
+            "example": "Nuevo comentario"
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "Julián Soto comentó tu reclamo: Luminaria fuera de servicio"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ESTADO",
+              "COMENTARIO",
+              "SISTEMA"
+            ]
+          },
+          "leido": {
+            "type": "boolean",
+            "example": false
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-20T19:05:00"
+          },
+          "reclamoId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 42
+          },
+          "reclamoTitulo": {
+            "type": "string",
+            "example": "Luminaria fuera de servicio"
+          }
+        }
+      },
+      "PageViewNotificationDTO": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationDTO"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "numberOfElements": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "History": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CatalogView"
+          },
+          "changedBy": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "description": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClaimDTO": {
+        "type": "object",
+        "description": "Resumen de un reclamo, con contadores de participación.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 42
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titulo": {
+            "type": "string",
+            "example": "Luminaria fuera de servicio"
+          },
+          "descripcion": {
+            "type": "string",
+            "example": "La luminaria de la esquina está apagada desde hace tres noches."
+          },
+          "ubicacion": {
+            "type": "string",
+            "example": "Av. San Martín 450"
+          },
+          "imagenUrl": {
+            "type": "string",
+            "example": "https://example.com/evidencia.jpg"
+          },
+          "fechaCreacion": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-20T18:30:00Z"
+          },
+          "usuarioId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 7
+          },
+          "usuarioNombre": {
+            "type": "string",
+            "example": "Lucía Pérez"
+          },
+          "categoria": {
+            "type": "string",
+            "example": "Alumbrado Público"
+          },
+          "estado": {
+            "type": "string",
+            "example": "Pendiente"
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int64",
+            "example": 3
+          },
+          "comentarios": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "likedByUser": {
+            "type": "boolean",
+            "description": "Indica si la cuenta que hizo la consulta reaccionó al reclamo. Para consultas anónimas vale false.",
+            "example": false
+          }
+        }
+      },
+      "PageViewClaimDTO": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaimDTO"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "numberOfElements": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "code",
+          "error"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DemoPerspective": {
+        "type": "string",
+        "enum": [
+          "CIUDADANO",
+          "OPERADOR",
+          "ADMIN"
+        ]
+      },
+      "DemoCategory": {
+        "type": "string",
+        "enum": [
+          "ALUMBRADO",
+          "PAVIMENTO",
+          "LIMPIEZA",
+          "VERDES",
+          "SENALIZACION",
+          "OTROS"
+        ]
+      },
+      "DemoStatus": {
+        "type": "string",
+        "enum": [
+          "PENDIENTE",
+          "EN_PROCESO",
+          "RESUELTO",
+          "RECHAZADO"
+        ]
+      },
+      "DemoLocation": {
+        "type": "string",
+        "enum": [
+          "NORTE",
+          "SUR",
+          "OESTE"
+        ]
+      },
+      "DemoTemplate": {
+        "type": "string",
+        "enum": [
+          "LUMINARIA",
+          "BACHE",
+          "RESIDUOS",
+          "VEREDA",
+          "PLAZA",
+          "CARTEL",
+          "SUMIDERO"
+        ]
+      },
+      "DemoObservation": {
+        "type": "string",
+        "enum": [
+          "REVISION",
+          "INTERVENCION",
+          "VERIFICACION",
+          "DERIVACION"
+        ]
+      },
+      "DemoCommentPreset": {
+        "type": "string",
+        "enum": [
+          "CONFIRMO",
+          "GRACIAS",
+          "PERSISTE"
+        ]
+      },
+      "DemoConfiguration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "creationEnabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "creationEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DemoPerspectiveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "perspective"
+        ],
+        "properties": {
+          "perspective": {
+            "$ref": "#/components/schemas/DemoPerspective"
+          }
+        }
+      },
+      "DemoTicket": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "perspective",
+          "expiresAt",
+          "tokenExpiresAt",
+          "serverTime"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "perspective": {
+            "$ref": "#/components/schemas/DemoPerspective"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tokenExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DemoCommunityClaim": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "description",
+          "category",
+          "location",
+          "status"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "DemoClaimRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "template",
+          "location"
+        ],
+        "properties": {
+          "template": {
+            "$ref": "#/components/schemas/DemoTemplate"
+          },
+          "location": {
+            "$ref": "#/components/schemas/DemoLocation"
+          }
+        }
+      },
+      "DemoEditClaimRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "template",
+          "location",
+          "version"
+        ],
+        "properties": {
+          "template": {
+            "$ref": "#/components/schemas/DemoTemplate"
+          },
+          "location": {
+            "$ref": "#/components/schemas/DemoLocation"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          }
+        }
+      },
+      "DemoStatusRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "observation",
+          "version"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/DemoStatus"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/DemoObservation"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          }
+        }
+      },
+      "DemoCommentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "preset"
+        ],
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/DemoCommentPreset"
+          }
+        }
+      },
+      "DemoReactionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DemoCategoryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DemoClaim": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "template",
+          "location",
+          "title",
+          "description",
+          "category",
+          "categoryLabel",
+          "locationLabel",
+          "status",
+          "statusLabel",
+          "authorId",
+          "author",
+          "createdAt",
+          "comments",
+          "reactions",
+          "reacted"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "template": {
+            "$ref": "#/components/schemas/DemoTemplate"
+          },
+          "location": {
+            "$ref": "#/components/schemas/DemoLocation"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/DemoCategory"
+          },
+          "categoryLabel": {
+            "type": "string"
+          },
+          "locationLabel": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DemoStatus"
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "authorId": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "author": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reactions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reacted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DemoComment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "author",
+          "text",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "author": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DemoHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "author",
+          "previousStatus",
+          "status",
+          "observation",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "author": {
+            "type": "string"
+          },
+          "previousStatus": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "observation": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DemoNotification": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "claimId",
+          "title",
+          "status",
+          "read",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "claimId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DemoClaimDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim",
+          "comments",
+          "history"
+        ],
+        "properties": {
+          "claim": {
+            "$ref": "#/components/schemas/DemoClaim"
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoComment"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoHistory"
+            }
+          }
+        }
+      },
+      "DemoCategoryView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "enabled"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DemoCategory"
+          },
+          "label": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DemoActor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "perspective"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "perspective": {
+            "$ref": "#/components/schemas/DemoPerspective"
+          }
+        }
+      },
+      "DemoQuotas": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claims",
+          "mutations",
+          "switches",
+          "resets"
+        ],
+        "properties": {
+          "claims": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mutations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "switches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resets": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "DemoChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "DemoTemplateChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "title",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DemoTemplate"
+          },
+          "category": {
+            "$ref": "#/components/schemas/DemoCategory"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "DemoOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "templates",
+          "locations",
+          "statuses",
+          "comments",
+          "observations"
+        ],
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoTemplateChoice"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoChoice"
+            }
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoChoice"
+            }
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoChoice"
+            }
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoChoice"
+            }
+          }
+        }
+      },
+      "DemoWorkspace": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "perspective",
+          "actorId",
+          "actorName",
+          "createdAt",
+          "quotas",
+          "options",
+          "categories",
+          "claims",
+          "users",
+          "notifications"
+        ],
+        "properties": {
+          "perspective": {
+            "$ref": "#/components/schemas/DemoPerspective"
+          },
+          "actorId": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quotas": {
+            "$ref": "#/components/schemas/DemoQuotas"
+          },
+          "options": {
+            "$ref": "#/components/schemas/DemoOptions"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoCategoryView"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoClaim"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoActor"
+            }
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoNotification"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Solicitud inválida o rechazada por la API",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "error"
+              ]
+            },
+            "examples": {
+              "Error": {
+                "value": {
+                  "code": "INVALID_INPUT",
+                  "error": "Datos de entrada inválidos"
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidInput": {
+        "description": "Validación de campos o datos de la solicitud rechazados",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "error"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "details",
+                    "error"
+                  ]
+                }
+              ]
+            },
+            "examples": {
+              "Validación de campos": {
+                "value": {
+                  "code": "INVALID_INPUT",
+                  "details": {
+                    "titulo": "El título es obligatorio"
+                  },
+                  "error": "Datos de entrada inválidos"
+                }
+              },
+              "Regla de negocio": {
+                "value": {
+                  "error": "Datos de entrada inválidos",
+                  "code": "INVALID_INPUT"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "Error interno del servidor",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "error"
+              ]
+            },
+            "examples": {
+              "Error": {
+                "value": {
+                  "code": "INTERNAL_ERROR",
+                  "error": "Error interno del servidor"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "JWT ausente, inválido o vencido",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "error"
+              ]
+            },
+            "examples": {
+              "Error": {
+                "value": {
+                  "code": "UNAUTHORIZED",
+                  "error": "Autenticación requerida o inválida"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Permisos insuficientes",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "error"
+              ]
+            },
+            "examples": {
+              "Error": {
+                "value": {
+                  "code": "FORBIDDEN",
+                  "error": "No tienes permisos para realizar esta acción"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Se superó el límite de solicitudes",
+        "headers": {
+          "Retry-After": {
+            "description": "Segundos hasta admitir otra solicitud",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "error"
+              ]
+            },
+            "examples": {
+              "Error": {
+                "value": {
+                  "code": "RATE_LIMITED",
+                  "error": "Límite de solicitudes alcanzado"
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Recurso inexistente o no visible",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "NOT_FOUND",
+              "error": "Recurso no encontrado"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "El cambio entra en conflicto con datos existentes",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "CONFLICT",
+              "error": "Los datos entran en conflicto con un registro existente"
+            }
+          }
+        }
+      },
+      "ClaimConflict": {
+        "description": "La versión cambió o una escritura relacionada hizo que la operación entrara en conflicto",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "staleVersion": {
+                "value": {
+                  "code": "CLAIM_VERSION_CONFLICT",
+                  "error": "El reclamo cambió. Volvé a cargarlo"
+                }
+              },
+              "dataConflict": {
+                "value": {
+                  "code": "CONFLICT",
+                  "error": "Los datos entran en conflicto con un registro existente"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "description": "Pegá únicamente el valor de token. Swagger agrega el prefijo Bearer.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "demoBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT de demostración con emisor cityfix-demo y audiencia cityfix-demo-api. No intercambiable con bearerAuth."
+      }
+    }
+  }
+}

@@ -1,21 +1,40 @@
 package com.backend.cityfix.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
+@Schema(description = "Resumen de un reclamo, con contadores de participación.")
 public class ClaimDTO {
 
+    @Schema(example = "42")
     private Long id;
+    private Long version;
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
+    @Schema(example = "Luminaria fuera de servicio")
     private String titulo;
+    @Schema(example = "La luminaria de la esquina está apagada desde hace tres noches.")
     private String descripcion;
+    @Schema(example = "Av. San Martín 450")
     private String ubicacion;
+    @Schema(example = "https://example.com/evidencia.jpg")
     private String imagenUrl;
+    @Schema(example = "2026-11-20T18:30:00Z")
     private Instant fechaCreacion;
+    @Schema(example = "7")
     private Long usuarioId;
+    @Schema(example = "Lucía Pérez")
     private String usuarioNombre;
+    @Schema(example = "Alumbrado Público")
     private String categoria;
+    @Schema(example = "Pendiente")
     private String estado;
+    @Schema(example = "3")
     private long likes;
+    @Schema(example = "1")
     private long comentarios;
+    @Schema(description = "Indica si la cuenta que hizo la consulta reaccionó al reclamo. Para consultas anónimas vale false.", example = "false")
     private boolean likedByUser;
 
     // Getters y Setters

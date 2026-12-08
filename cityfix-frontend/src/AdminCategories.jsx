@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import api from "./axios";
 import Button from "./Button";
 import FormInput from "./FormInput";
 import Alert from "./Alert";
+import { LoadingState } from "./components/Workspace";
 
 const AdminCategories = () => {
   const [categories, setCategories] = useState([]);
@@ -21,7 +22,7 @@ const AdminCategories = () => {
     try {
       const response = await api.get("/api/categories");
       setCategories(response.data);
-    } catch (error) {
+    } catch {
       setAlert({ type: "error", message: "Error al cargar categorías" });
     } finally {
       setLoading(false);
@@ -81,43 +82,38 @@ const AdminCategories = () => {
     setShowForm(false);
   };
 
-  if (loading)
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin h-12 w-12 border-b-4 border-blue-600 rounded-full"></div>
-      </div>
-    );
+  if (loading) return <LoadingState label="Cargando datos de gestión…" />;
 
   return (
-    <motion.div
-      className="space-y-8 bg-gradient-to-br from-blue-50 via-white to-green-50 min-h-screen p-8 rounded-xl"
+    <Motion.div
+      className="space-y-6"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.6 }}
     >
       {/* 🔹 Header */}
-      <motion.div
-        className="bg-white/80 backdrop-blur-md border border-blue-100 rounded-2xl shadow-lg p-8 flex justify-between items-center"
+      <Motion.div
+        className="cf-page-heading"
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
       >
         <div>
-          <h1 className="text-3xl font-bold text-blue-700 mb-1">
+          <h1>
             Gestión de Categorías
           </h1>
           <p className="text-gray-600">
             Administra las categorías de reclamos del sistema
           </p>
         </div>
-        <motion.button
+        <Motion.button
           onClick={() => setShowForm(true)}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg shadow-md"
+          className="cf-button"
         >
           Nueva Categoría
-        </motion.button>
-      </motion.div>
+        </Motion.button>
+      </Motion.div>
 
       {alert && (
         <Alert
@@ -129,13 +125,13 @@ const AdminCategories = () => {
 
       {/* 🧾 Formulario */}
       {showForm && (
-        <motion.div
-          className="bg-white/90 backdrop-blur-md border border-gray-200 rounded-2xl shadow-md p-8"
+        <Motion.div
+          className="cf-panel p-4 sm:p-6"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          <h2 className="text-xl font-semibold text-blue-700 mb-4">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">
             {editingCategory ? "Editar Categoría" : "Nueva Categoría"}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -149,11 +145,11 @@ const AdminCategories = () => {
               placeholder="Ej: Alumbrado Público"
             />
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="admin-category-description" className="block text-sm font-medium text-gray-700 mb-1">
                 Descripción
               </label>
               <textarea
-                value={formData.descripcion}
+                id="admin-category-description" value={formData.descripcion}
                 onChange={(e) =>
                   setFormData({ ...formData, descripcion: e.target.value })
                 }
@@ -173,20 +169,20 @@ const AdminCategories = () => {
               </Button>
             </div>
           </form>
-        </motion.div>
+        </Motion.div>
       )}
 
       {/* 🗂️ Listado de Categorías */}
-      <motion.div
+      <Motion.div
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.2 }}
       >
         {categories.map((category, i) => (
-          <motion.div
+          <Motion.div
             key={category.id}
-            className="bg-white/80 backdrop-blur-sm border border-gray-200 rounded-2xl shadow-md hover:shadow-lg hover:-translate-y-1 transition-all p-6"
+            className="cf-panel p-4 sm:p-5"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
@@ -217,13 +213,13 @@ const AdminCategories = () => {
                 Eliminar
               </Button>
             </div>
-          </motion.div>
+          </Motion.div>
         ))}
-      </motion.div>
+      </Motion.div>
 
       {categories.length === 0 && (
-        <motion.div
-          className="bg-white/80 rounded-2xl p-12 text-center shadow-md"
+        <Motion.div
+          className="cf-panel cf-empty"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
         >
@@ -235,9 +231,9 @@ const AdminCategories = () => {
             Comienza creando la primera categoría
           </p>
           <Button onClick={() => setShowForm(true)}>Crear Categoría</Button>
-        </motion.div>
+        </Motion.div>
       )}
-    </motion.div>
+    </Motion.div>
   );
 };
 

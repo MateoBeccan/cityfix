@@ -6,6 +6,10 @@ import com.backend.cityfix.model.*;
 import com.backend.cityfix.repository.*;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -54,41 +58,35 @@ public class ClaimService {
     // ---------------------------------------------------------
     // 📌 Obtener reclamos
     // ---------------------------------------------------------
-    public List<Claim> getAll() {
-        return repository.findAll();
+    public List<Claim> getAll(Pageable pageable) {
+        return repository.findAll(pageable).getContent();
     }
 
     public Optional<Claim> getById(Long id) {
         return repository.findById(id);
     }
 
-    public List<Claim> getByUserEmail(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-
-        return repository.findByUsuario(user);
-    }
-
-    public boolean isOwner(Long claimId, String email) {
-        return repository.findById(claimId)
-                .map(claim -> claim.getUsuario().getEmail().equals(email))
-                .orElse(false);
+    public boolean isOwner(Long claimId, Long userId) {
+        if (!repository.existsByIdAndUsuarioId(claimId, userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return true;
     }
 
     // ---------------------------------------------------------
     // ✏ Crear reclamo
     // ---------------------------------------------------------
-    public Claim createForUser(ClaimRequestDTO dto, String email) {
+    public Claim createForUser(ClaimRequestDTO dto, Long userId) {
         if (dto == null) throw new IllegalArgumentException("Datos inválidos");
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         Category category = categoryRepository.findById(dto.getCategoriaId())
-                .orElseThrow(() -> new RuntimeException("Categoría no encontrada"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         Status pendiente = statusRepository.findByNombreIgnoreCase("Pendiente")
-                .orElseGet(() -> statusRepository.save(Status.builder().nombre("Pendiente").build()));
+                .orElseThrow(() -> new IllegalStateException("Falta el estado inicial Pendiente"));
 
         Claim claim = Claim.builder()
                 .titulo(dto.getTitulo())
@@ -106,66 +104,80 @@ public class ClaimService {
     // ---------------------------------------------------------
     // ✏ Editar reclamo
     // ---------------------------------------------------------
-    public Claim updateClaim(Long id, Claim updatedClaim, String email) {
+    @Transactional
+    public Claim updateClaim(Long id, com.backend.cityfix.dto.ClaimEditRequest updatedClaim, Long userId) {
 
         Claim claim = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        if (!claim.getUsuario().getEmail().equals(email)) {
-            throw new RuntimeException("No autorizado");
+        if (!claim.getUsuario().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
 
+        checkVersion(claim, updatedClaim.getVersion());
         claim.setTitulo(updatedClaim.getTitulo());
         claim.setDescripcion(updatedClaim.getDescripcion());
         claim.setUbicacion(updatedClaim.getUbicacion());
         claim.setImagenUrl(updatedClaim.getImagenUrl());
 
-        return repository.save(claim);
+        return repository.saveAndFlush(claim);
     }
 
     // ---------------------------------------------------------
     // 🗑 Eliminar reclamo
     // ---------------------------------------------------------
-    public void delete(Long id) {
-        Claim claim = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
+    @Transactional
+    public void deleteOwned(Long id, Long userId, Long version) {
+        Claim claim = findForDeletion(id);
+        if (!claim.getUsuario().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        deleteClaim(claim, version);
+    }
 
-        // 🆕 BORRAR NOTIFICACIONES ANTES DEL RECLAMO (FALLA DE FK)
-        notificationRepository.deleteAll(notificationRepository.findByReclamoId(id));
+    @Transactional
+    public void delete(Long id, Long version) {
+        deleteClaim(findForDeletion(id), version);
+    }
 
-        likeRepository.deleteAll(likeRepository.findByReclamo(claim));
-        commentRepository.deleteAll(commentRepository.findByReclamoOrderByCreatedAtDesc(claim));
-        claimHistoryRepository.deleteAll(claimHistoryRepository.findByClaimIdOrderByChangedAtDesc(id));
+    private Claim findForDeletion(Long id) {
+        return repository.findLockedById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
 
+    private void deleteClaim(Claim claim, Long version) {
+        Long id = claim.getId();
+        checkVersion(claim, version);
+        notificationRepository.deleteForClaim(id);
+        likeRepository.deleteForClaim(id);
+        commentRepository.deleteForClaim(id);
+        claimHistoryRepository.deleteForClaim(id);
         repository.delete(claim);
     }
 
     // ---------------------------------------------------------
     // 🕓 Historial
     // ---------------------------------------------------------
-    public List<ClaimHistory> getClaimHistory(Long claimId) {
-        return claimHistoryRepository.findByClaimIdOrderByChangedAtDesc(claimId);
+    public List<ClaimHistory> getClaimHistory(Long claimId, int page, int size) {
+        if (!repository.existsById(claimId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return claimHistoryRepository.findByClaimIdOrderByChangedAtDescIdDesc(claimId, com.backend.cityfix.config.PageLimits.page(page, size, Sort.unsorted()));
     }
 
     // ---------------------------------------------------------
     // 📰 FEED
     // ---------------------------------------------------------
-    public Page<ClaimDTO> getFeed(int page, int size) {
-        return getFeed(page, size, null);
-    }
-
-    public Page<ClaimDTO> getFeed(int page, int size, String userEmail) {
-        return getFeedWithFilters(page, size, null, null, "recientes", userEmail);
-    }
-
-    public Page<ClaimDTO> getFeedWithFilters(int page, int size, String estado, String categoria, String orden, String userEmail) {
+    public Page<ClaimDTO> getFeedWithFilters(int page, int size, String estado, String categoria, String orden, Long userId) {
         Sort sort = switch (orden) {
             case "comentados" -> Sort.by("id").descending(); // Placeholder - necesita query personalizada
             case "likes" -> Sort.by("id").descending(); // Placeholder - necesita query personalizada  
-            default -> Sort.by("fechaCreacion").descending();
+            default -> Sort.by("fechaCreacion", "id").descending();
         };
 
-        Pageable pageable = PageRequest.of(page, size, sort);
+        if ((estado != null && estado.length() > 50) || (categoria != null && categoria.length() > 100)) {
+            throw new IllegalArgumentException();
+        }
+        Pageable pageable = com.backend.cityfix.config.PageLimits.page(page, size, sort);
         Page<Claim> claimsPage;
 
         if ((estado != null && !estado.isEmpty()) || (categoria != null && !categoria.isEmpty())) {
@@ -174,23 +186,20 @@ public class ClaimService {
             claimsPage = repository.findAll(pageable);
         }
 
-        return new PageImpl<>(
-                claimsPage.stream().map(c -> toDto(c, userEmail)).collect(Collectors.toList()),
-                pageable,
-                claimsPage.getTotalElements()
-        );
+        return new PageImpl<>(toDtos(claimsPage.getContent(), userId), pageable, claimsPage.getTotalElements());
     }
 
     // ---------------------------------------------------------
     // ❤️ LIKE
     // ---------------------------------------------------------
-    public void toggleLike(Long claimId, String email) {
+    @Transactional
+    public void toggleLike(Long claimId, Long userId) {
 
-        User usuario = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        User usuario = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         Claim reclamo = repository.findById(claimId)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         Optional<Like> existing = likeRepository.findByUsuarioAndReclamo(usuario, reclamo);
 
@@ -210,14 +219,25 @@ public class ClaimService {
     // ---------------------------------------------------------
     // 🔄 Mapper a DTO
     // ---------------------------------------------------------
-    private ClaimDTO toDto(Claim c) {
-        return toDto(c, null);
+    private List<ClaimDTO> toDtos(List<Claim> claims, Long userId) {
+        if (claims.isEmpty()) {
+            return List.of();
+        }
+        var ids = claims.stream().map(Claim::getId).toList();
+        var likes = likeRepository.countsForClaims(ids).stream()
+                .collect(Collectors.toMap(ClaimCount::getClaimId, ClaimCount::getTotal));
+        var comments = commentRepository.countsForClaims(ids).stream()
+                .collect(Collectors.toMap(ClaimCount::getClaimId, ClaimCount::getTotal));
+        var liked = userId == null ? java.util.Set.<Long>of() : likeRepository.likedClaimIds(userId, ids);
+        return claims.stream().map(claim -> toDto(claim, likes.getOrDefault(claim.getId(), 0L),
+                comments.getOrDefault(claim.getId(), 0L), liked.contains(claim.getId()))).toList();
     }
 
-    private ClaimDTO toDto(Claim c, String userEmail) {
+    private ClaimDTO toDto(Claim c, long likes, long comments, boolean liked) {
         ClaimDTO dto = new ClaimDTO();
 
         dto.setId(c.getId());
+        dto.setVersion(c.getVersion());
         dto.setTitulo(c.getTitulo());
         dto.setDescripcion(c.getDescripcion());
         dto.setUbicacion(c.getUbicacion());
@@ -235,58 +255,56 @@ public class ClaimService {
         if (c.getCategoria() != null) dto.setCategoria(c.getCategoria().getNombre());
         if (c.getEstado() != null) dto.setEstado(c.getEstado().getNombre());
 
-        dto.setLikes(likeRepository.countByReclamo(c));
-        dto.setComentarios(commentRepository.countByReclamo(c));
-
-        boolean liked = false;
-
-        if (userEmail != null) {
-            var user = userRepository.findByEmail(userEmail);
-            if (user.isPresent()) {
-                liked = likeRepository.existsByUsuarioAndReclamo(user.get(), c);
-            }
-        }
-
+        dto.setLikes(likes);
+        dto.setComentarios(comments);
         dto.setLikedByUser(liked);
-
         return dto;
     }
 
     // ---------------------------------------------------------
     // 🔎 Filtrar reclamos
     // ---------------------------------------------------------
-    public List<Claim> filterClaims(String estado, String categoria, String sortBy, String order) {
+    public List<Claim> filterClaims(String estado, String categoria, String sortBy, String order, int page, int size) {
+        if (!List.of("id", "titulo", "fechaCreacion", "estado.nombre", "categoria.nombre").contains(sortBy)) {
+            throw new IllegalArgumentException();
+        }
         Sort sort = Sort.by(order.equalsIgnoreCase("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortBy);
-        return repository.findByEstadoAndCategoria(estado, categoria, sort);
+        return repository.findByEstadoAndCategoria(estado, categoria, com.backend.cityfix.config.PageLimits.page(page, size, sort)).getContent();
     }
 
     // ---------------------------------------------------------
     // 📌 Reclamos del usuario
     // ---------------------------------------------------------
-    public List<ClaimDTO> getMyClaimsDTO(String email) {
+    public List<ClaimDTO> getMyClaimsDTO(Long userId, int page, int size) {
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        List<Claim> claims = repository.findByUsuario(user);
+        List<Claim> claims = repository.findByUsuario(user, com.backend.cityfix.config.PageLimits.page(page, size, Sort.by("id").descending()));
 
-        return claims.stream()
-                .map(c -> toDto(c, email))
-                .collect(Collectors.toList());
+        return toDtos(claims, userId);
     }
 
-    public Claim updateStatusByName(Long id, String statusName, String description, String userEmail) {
+    @Transactional
+    public Claim updateStatusByName(Long id, String statusName, String description, Long userId, Long version) {
 
         String normalized = statusName.trim().replaceAll("\\s+", " ");
 
         Claim claim = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
+        checkVersion(claim, version);
         Status status = statusRepository.findByNombreIgnoreCase(normalized)
-                .orElseThrow(() -> new RuntimeException("Estado no encontrado: " + normalized));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (claim.getEstado().getId().equals(status.getId())) {
+            return claim;
+        }
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        claim.setEstado(status);
+        repository.saveAndFlush(claim);
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         ClaimHistory history = ClaimHistory.builder()
                 .claim(claim)
@@ -297,33 +315,26 @@ public class ClaimService {
 
         claimHistoryRepository.save(history);
 
-        claim.setEstado(status);
-        Claim updated = repository.save(claim);
-
-        notificationService.notifyClaimStatusChange(updated, normalized);
-
-        return updated;
+        notificationService.notifyClaimStatusChange(claim, status.getNombre());
+        return claim;
     }
     
     // ---------------------------------------------------------
     // 📊 Estadísticas del feed
     // ---------------------------------------------------------
+    private void checkVersion(Claim claim, Long version) {
+        if (!claim.getVersion().equals(version)) {
+            throw new ObjectOptimisticLockingFailureException(Claim.class, claim.getId());
+        }
+    }
+
     public Map<String, Long> getFeedStats() {
         Map<String, Long> stats = new HashMap<>();
         
-        try {
-            stats.put("totalClaims", repository.count());
-            stats.put("totalUsers", userRepository.count());
-            stats.put("totalComments", commentRepository.count());
-            stats.put("totalLikes", likeRepository.count());
-        } catch (Exception e) {
-            // En caso de error, devolver valores por defecto
-            stats.put("totalClaims", 0L);
-            stats.put("totalUsers", 0L);
-            stats.put("totalComments", 0L);
-            stats.put("totalLikes", 0L);
-        }
-        
+        stats.put("totalClaims", repository.count());
+        stats.put("totalUsers", userRepository.count());
+        stats.put("totalComments", commentRepository.count());
+        stats.put("totalLikes", likeRepository.count());
         return stats;
     }
 

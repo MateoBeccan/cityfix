@@ -3,6 +3,9 @@ package com.backend.cityfix.service;
 import com.backend.cityfix.model.*;
 import com.backend.cityfix.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import com.backend.cityfix.dto.CommentDTO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,45 +32,45 @@ public class CommentService {
     private void validarComentarioSeguro(String texto) {
 
         if (texto == null || texto.trim().isEmpty())
-            throw new RuntimeException("El comentario no puede estar vacío.");
+            throw new IllegalArgumentException("El comentario no puede estar vacío.");
 
         texto = texto.trim();
 
         if (texto.length() < 3)
-            throw new RuntimeException("El comentario es demasiado corto.");
+            throw new IllegalArgumentException("El comentario es demasiado corto.");
 
         if (texto.length() > 500)
-            throw new RuntimeException("El comentario supera el máximo permitido (500 caracteres).");
+            throw new IllegalArgumentException("El comentario supera el máximo permitido (500 caracteres).");
 
         String lower = texto.toLowerCase();
 
         for (String p : PALABRAS_PROHIBIDAS) {
             if (lower.contains(p))
-                throw new RuntimeException("El comentario contiene lenguaje inapropiado.");
+                throw new IllegalArgumentException("El comentario contiene lenguaje inapropiado.");
         }
 
         // Evitar repeticiones "holaaaaaa"
         if (texto.matches(".*(.)\\1{4,}.*"))
-            throw new RuntimeException("El comentario contiene caracteres repetidos en exceso.");
+            throw new IllegalArgumentException("El comentario contiene caracteres repetidos en exceso.");
 
         // Evitar texto sin letras
         if (texto.matches("^[^a-zA-Z0-9áéíóúÁÉÍÓÚ]+$"))
-            throw new RuntimeException("El comentario debe contener palabras reales.");
+            throw new IllegalArgumentException("El comentario debe contener palabras reales.");
     }
 
     // ---------------------------------------------------------
     // ✏ Crear comentario
     // ---------------------------------------------------------
     @Transactional
-    public Comment addComment(Long claimId, String userEmail, String texto) {
+    public Comment addComment(Long claimId, Long userId, String texto) {
 
         validarComentarioSeguro(texto);
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         Claim claim = claimRepository.findById(claimId)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         Comment comment = Comment.builder()
                 .usuario(user)
@@ -89,21 +92,21 @@ public class CommentService {
     // ✏ Editar comentario
     // ---------------------------------------------------------
     @Transactional
-    public Comment updateComment(Long commentId, String userEmail, String nuevoTexto) {
+    public Comment updateComment(Long commentId, Long userId, String nuevoTexto) {
 
         validarComentarioSeguro(nuevoTexto);
 
         Comment c = commentRepository.findById(commentId)
-                .orElseThrow(() -> new RuntimeException("Comentario no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        User editor = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        User editor = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        boolean esAutor = c.getUsuario().getEmail().equals(userEmail);
+        boolean esAutor = c.getUsuario().getId().equals(userId);
         boolean esAdmin = editor.getRole().getNombre().equalsIgnoreCase("ADMIN");
 
         if (!esAutor && !esAdmin)
-            throw new RuntimeException("No tienes permiso para editar este comentario.");
+            throw new org.springframework.security.access.AccessDeniedException("Comentario ajeno");
 
         c.setTexto(nuevoTexto.trim());
         c.setUpdatedAt();
@@ -115,19 +118,19 @@ public class CommentService {
     // 🗑 Eliminar comentario
     // ---------------------------------------------------------
     @Transactional
-    public void deleteComment(Long commentId, String userEmail) {
+    public void deleteComment(Long commentId, Long userId) {
 
         Comment c = commentRepository.findById(commentId)
-                .orElseThrow(() -> new RuntimeException("Comentario no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        boolean esAutor = c.getUsuario().getEmail().equals(userEmail);
+        boolean esAutor = c.getUsuario().getId().equals(userId);
         boolean esAdmin = user.getRole().getNombre().equalsIgnoreCase("ADMIN");
 
         if (!esAutor && !esAdmin)
-            throw new RuntimeException("No tienes permiso para borrar este comentario.");
+            throw new org.springframework.security.access.AccessDeniedException("Comentario ajeno");
 
         commentRepository.delete(c);
     }
@@ -135,32 +138,24 @@ public class CommentService {
     // ---------------------------------------------------------
     // 📌 Obtener comentarios
     // ---------------------------------------------------------
-    public List<Comment> getComments(Long claimId) {
-        Claim claim = claimRepository.findById(claimId)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
-
-        return commentRepository.findByReclamoOrderByCreatedAtDesc(claim);
-    }
-    // ---------------------------------------------------------
-// 📌 Obtener comentarios como DTO
-// ---------------------------------------------------------
-    public List<com.backend.cityfix.dto.CommentDTO> getCommentsDTO(Long claimId) {
+    public List<com.backend.cityfix.dto.CommentDTO> getCommentsDTO(Long claimId, int page, int size) {
 
         Claim claim = claimRepository.findById(claimId)
-                .orElseThrow(() -> new RuntimeException("Reclamo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        return commentRepository.findByReclamoOrderByCreatedAtDesc(claim)
+        return commentRepository.findByReclamoOrderByCreatedAtDescIdDesc(claim, com.backend.cityfix.config.PageLimits.page(page, size, org.springframework.data.domain.Sort.unsorted()))
                 .stream()
-                .map(c -> {
-                    com.backend.cityfix.dto.CommentDTO dto = new com.backend.cityfix.dto.CommentDTO();
-                    dto.setId(c.getId());
-                    dto.setTexto(c.getTexto());
-                    dto.setFechaCreacion(c.getCreatedAt());
-                    dto.setUsuarioId(c.getUsuario().getId());
-                    dto.setUsuarioNombre(c.getUsuario().getNombre());
-                    return dto;
-                })
+                .map(CommentService::toDto)
                 .toList();
     }
 
+    public static CommentDTO toDto(Comment comment) {
+        var dto = new CommentDTO();
+        dto.setId(comment.getId());
+        dto.setTexto(comment.getTexto());
+        dto.setFechaCreacion(comment.getCreatedAt());
+        dto.setUsuarioId(comment.getUsuario().getId());
+        dto.setUsuarioNombre(comment.getUsuario().getNombre());
+        return dto;
+    }
 }

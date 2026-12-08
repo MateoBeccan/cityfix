@@ -24,8 +24,8 @@ const Dashboard = () => {
           const res = await api.get("/api/claims/my-claims");
           setClaims(res.data || []);
         }
-      } catch (error) {
-        console.error("Error al obtener reclamos:", error);
+      } catch {
+        setClaims([]);
       } finally {
         setLoading(false);
       }

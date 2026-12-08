@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import api from "./axios";
 import Button from "./Button";
 import FormInput from "./FormInput";
 import Alert from "./Alert";
+import { LoadingState } from "./components/Workspace";
 import StatusBadge from "./StatusBadge";
 
 const AdminStatuses = () => {
@@ -33,15 +34,15 @@ const AdminStatuses = () => {
     e.preventDefault();
     try {
       if (editingStatus) {
-        await api.put(`/api/statuses/${editingStatus.id}`, formData);
+        await api.put(`/api/statuses/${editingStatus.id}`, { nombre: formData.nombre });
         setAlert({ type: "success", message: "Estado actualizado correctamente" });
       } else {
-        await api.post("/api/statuses", formData);
+        await api.post("/api/statuses", { nombre: formData.nombre });
         setAlert({ type: "success", message: "Estado creado correctamente" });
       }
       resetForm();
       fetchStatuses();
-    } catch (err) {
+    } catch {
       setAlert({ type: "error", message: "Error al guardar estado" });
     }
   };
@@ -69,39 +70,34 @@ const AdminStatuses = () => {
     setShowForm(false);
   };
 
-  if (loading)
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin h-12 w-12 border-b-4 border-blue-600 rounded-full"></div>
-      </div>
-    );
+  if (loading) return <LoadingState label="Cargando datos de gestión…" />;
 
   return (
-    <motion.div
-      className="space-y-8 bg-gradient-to-br from-blue-50 via-white to-green-50 min-h-screen p-8 rounded-xl"
+    <Motion.div
+      className="space-y-6"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.6 }}
     >
       {/* 🔹 Header */}
-      <motion.div
-        className="bg-white/80 backdrop-blur-md border border-blue-100 rounded-2xl shadow-lg p-8 flex justify-between items-center"
+      <Motion.div
+        className="cf-page-heading"
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
       >
         <div>
-          <h1 className="text-3xl font-bold text-blue-700 mb-1">Gestión de Estados</h1>
+          <h1>Gestión de Estados</h1>
           <p className="text-gray-600">Administra los estados de los reclamos</p>
         </div>
-        <motion.button
+        <Motion.button
           onClick={() => setShowForm(true)}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg shadow-md"
+          className="cf-button"
         >
           Nuevo Estado
-        </motion.button>
-      </motion.div>
+        </Motion.button>
+      </Motion.div>
 
       {alert && (
         <Alert
@@ -113,13 +109,13 @@ const AdminStatuses = () => {
 
       {/* 🧾 Formulario */}
       {showForm && (
-        <motion.div
-          className="bg-white/90 backdrop-blur-md border border-gray-200 rounded-2xl shadow-md p-8"
+        <Motion.div
+          className="cf-panel p-4 sm:p-6"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          <h2 className="text-xl font-semibold text-blue-700 mb-4">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">
             {editingStatus ? "Editar Estado" : "Nuevo Estado"}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -151,37 +147,37 @@ const AdminStatuses = () => {
               </Button>
             </div>
           </form>
-        </motion.div>
+        </Motion.div>
       )}
 
       {/* 📋 Tabla */}
-      <motion.div
-        className="bg-white/80 backdrop-blur-md border border-gray-200 rounded-2xl shadow-lg overflow-hidden"
+      <Motion.div
+        className="cf-panel overflow-hidden"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.2 }}
       >
-        <div className="overflow-x-auto">
+        <div className="cf-table-scroll" role="region" aria-label="Resultados de gestión" tabIndex={0}>
           <table className="w-full">
             <thead className="bg-blue-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Estado
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Descripción
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Vista Previa
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Acciones
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {statuses.map((s) => (
-                <motion.tr
+                <Motion.tr
                   key={s.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -203,16 +199,16 @@ const AdminStatuses = () => {
                       Eliminar
                     </Button>
                   </td>
-                </motion.tr>
+                </Motion.tr>
               ))}
             </tbody>
           </table>
         </div>
-      </motion.div>
+      </Motion.div>
 
       {statuses.length === 0 && (
-        <motion.div
-          className="bg-white/80 rounded-2xl p-12 text-center shadow-md"
+        <Motion.div
+          className="cf-panel cf-empty"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
         >
@@ -222,9 +218,9 @@ const AdminStatuses = () => {
           </h3>
           <p className="text-gray-600 mb-4">Comienza creando el primer estado</p>
           <Button onClick={() => setShowForm(true)}>Crear Estado</Button>
-        </motion.div>
+        </Motion.div>
       )}
-    </motion.div>
+    </Motion.div>
   );
 };
 

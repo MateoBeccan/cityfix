@@ -20,4 +20,11 @@ public interface LikeRepository extends JpaRepository<Like, Long> {
 
     // Saber si ya existe un like dado por ese usuario a ese reclamo
     boolean existsByUsuarioAndReclamo(User usuario, Claim reclamo);
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("DELETE FROM Like e WHERE e.reclamo.id = :claimId")
+    void deleteForClaim(Long claimId);
+    @org.springframework.data.jpa.repository.Query("SELECT l.reclamo.id AS claimId, count(l) AS total FROM Like l WHERE l.reclamo.id IN :ids GROUP BY l.reclamo.id")
+    List<ClaimCount> countsForClaims(List<Long> ids);
+    @org.springframework.data.jpa.repository.Query("SELECT l.reclamo.id FROM Like l WHERE l.usuario.id = :userId AND l.reclamo.id IN :ids")
+    java.util.Set<Long> likedClaimIds(Long userId, List<Long> ids);
 }

@@ -1,5 +1,6 @@
 package com.backend.cityfix.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -10,6 +11,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Schema(description = "Estado del catálogo de reclamos.")
 public class Status {
 
     @Id
@@ -18,5 +20,6 @@ public class Status {
     private Long id;
 
     @Column(nullable = false, unique = true, length = 50)
+    @Schema(description = "Nombre único del estado.", example = "En Proceso", maxLength = 50)
     private String nombre;
 }

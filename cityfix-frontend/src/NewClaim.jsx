@@ -3,9 +3,13 @@ import { useNavigate } from "react-router-dom";
 import api from "./axios";
 import Button from "./Button";
 import FormInput from "./FormInput";
+import { PageHeading } from "./components/Workspace";
+import { useToast } from "./ToastProvider";
 
 const NewClaim = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [categoryState, setCategoryState] = useState("loading");
 
   const [formData, setFormData] = useState({
     titulo: "",
@@ -25,11 +29,13 @@ const NewClaim = () => {
   }, []);
 
   const fetchCategories = async () => {
+    setCategoryState("loading");
     try {
       const response = await api.get("/api/categories");
       setCategories(response.data);
-    } catch (error) {
-      console.error("Error fetching categories:", error);
+      setCategoryState("ready");
+    } catch {
+      setCategoryState("error");
     }
   };
 
@@ -77,8 +83,9 @@ const NewClaim = () => {
         categoriaId: parseInt(formData.categoriaId),
       });
 
+      showToast("Reclamo creado.", "success");
       navigate("/claims");
-    } catch (error) {
+    } catch {
       setError("Hubo un error al crear el reclamo");
     } finally {
       setLoading(false);
@@ -89,25 +96,13 @@ const NewClaim = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-10 animate-fadeIn">
-
-      {/* HEADER */}
-      <div className="bg-white rounded-xl shadow-sm px-6 py-5 border border-gray-200">
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-          Crear Nuevo Reclamo
-        </h1>
-        <p className="text-gray-600 mt-1">
-          Ayudá a mejorar tu ciudad reportando un problema urbano
-        </p>
-      </div>
-
-      {/* FORM CARD */}
-      <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-        <form className="space-y-6" onSubmit={handleSubmit}>
-
+    <div className="cf-form">
+      <PageHeading title="Nuevo reclamo" description="Describí el problema y elegí la categoría que mejor lo identifique." />
+      <div className="cf-panel p-4 sm:p-7">
+        <form className="space-y-5" onSubmit={handleSubmit} noValidate>
           {/* TÍTULO */}
           <FormInput
-            label="Título del Reclamo *"
+            label="Título del reclamo" required
             name="titulo"
             value={formData.titulo}
             onChange={handleChange}
@@ -117,11 +112,11 @@ const NewClaim = () => {
 
           {/* DESCRIPCIÓN */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="claim-description" className="block text-sm font-medium text-gray-700 mb-2">
               Descripción *
             </label>
             <textarea
-              name="descripcion"
+              name="descripcion" id="claim-description" required aria-invalid={Boolean(errors.descripcion)} aria-describedby={errors.descripcion ? "description-error" : undefined}
               rows={5}
               value={formData.descripcion}
               onChange={handleChange}
@@ -129,7 +124,7 @@ const NewClaim = () => {
               className="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm shadow-sm focus:ring-2 focus:ring-blue-400 focus:outline-none"
             ></textarea>
             {errors.descripcion && (
-              <p className="text-red-600 text-sm mt-1">{errors.descripcion}</p>
+              <p id="description-error" className="text-red-800 text-sm mt-1">{errors.descripcion}</p>
             )}
           </div>
 
@@ -144,24 +139,27 @@ const NewClaim = () => {
 
           {/* CATEGORÍA */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="claim-category" className="block text-sm font-medium text-gray-700 mb-2">
               Categoría *
             </label>
             <select
-              name="categoriaId"
+              name="categoriaId" id="claim-category" required disabled={categoryState !== "ready"} aria-invalid={Boolean(errors.categoriaId)} aria-describedby={errors.categoriaId ? "category-error" : undefined}
               value={formData.categoriaId}
               onChange={handleChange}
               className="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm shadow-sm focus:ring-2 focus:ring-blue-400 focus:outline-none"
             >
-              <option value="">Selecciona una categoría</option>
+              <option value="">{categoryState === "loading" ? "Cargando categorías…" : "Seleccioná una categoría"}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}
                 </option>
               ))}
             </select>
+            {categoryState === "error" && (
+              <div role="alert" className="cf-error mt-2"><p>No pudimos cargar las categorías.</p><Button variant="secondary" onClick={fetchCategories}>Reintentar</Button></div>
+            )}
             {errors.categoriaId && (
-              <p className="text-red-600 text-sm mt-1">
+              <p id="category-error" className="text-red-800 text-sm mt-1">
                 {errors.categoriaId}
               </p>
             )}
@@ -181,7 +179,7 @@ const NewClaim = () => {
           {formData.imagenUrl && (
             <div className="mt-3">
               <img
-                src={formData.imagenUrl}
+                key={formData.imagenUrl} src={formData.imagenUrl}
                 alt="Vista previa"
                 className="w-40 h-40 rounded-xl object-cover border shadow-sm"
                 onError={(e) => (e.target.style.display = "none")}
@@ -191,13 +189,13 @@ const NewClaim = () => {
 
           {/* ERROR GENERAL */}
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+            <div role="alert" className="cf-error">
               <p className="text-red-700 text-sm">{error}</p>
             </div>
           )}
 
           {/* BOTONES */}
-          <div className="flex items-center justify-between pt-6 border-t border-gray-200">
+          <div className="flex flex-wrap gap-3 items-center justify-between pt-5 border-t border-gray-200">
             <Button
               type="button"
               variant="secondary"
@@ -205,8 +203,8 @@ const NewClaim = () => {
             >
               Cancelar
             </Button>
-            <Button type="submit" loading={loading}>
-              Crear Reclamo
+            <Button type="submit" loading={loading} disabled={categoryState !== "ready"}>
+              {loading ? "Guardando…" : "Enviar reclamo"}
             </Button>
           </div>
         </form>

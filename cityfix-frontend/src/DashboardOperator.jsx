@@ -1,432 +1,211 @@
-import { useState, useEffect } from "react";
-import api from "./axios";
+import { useCallback, useEffect, useState } from "react";
+import { CircleAlert, History } from "lucide-react";
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import api, { apiErrorMessage, isVersionConflict } from "./axios";
 import { useAuth } from "./AuthContext";
+import { useToast } from "./ToastProvider";
+import ListPagination, { LIST_PAGE_SIZE } from "./components/ListPagination";
 import Button from "./Button";
 import ClaimHistory from "./ClaimHistory";
-import { motion } from "framer-motion";
+import EmptyState from "./EmptyState";
+import FormInput from "./FormInput";
+import StatusBadge from "./StatusBadge";
+import { LoadingState, MetricStrip, PageHeading } from "./components/Workspace";
 
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
+const statuses = ["Pendiente", "En Proceso", "Resuelto", "Rechazado"];
+const colors = ["#a4700b", "#4267a5", "#207a5b", "#a42935"];
+const initialFilters = { status: "", category: "", user: "", from: "", to: "" };
 
-const DashboardOperator = () => {
+function StatusOptions() {
+  return statuses.map((name) => <option key={name} value={name}>{name}</option>);
+}
+
+export default function DashboardOperator() {
   const { token } = useAuth();
+  const { showToast } = useToast();
   const [claims, setClaims] = useState([]);
-  const [filteredClaims, setFilteredClaims] = useState([]);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [filters, setFilters] = useState(initialFilters);
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [newStatus, setNewStatus] = useState("");
   const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
   const [historyClaim, setHistoryClaim] = useState(null);
 
-  // Filtros
-  const [filterStatus, setFilterStatus] = useState("");
-  const [filterCategory, setFilterCategory] = useState("");
-  const [filterUser, setFilterUser] = useState("");
-  const [filterDateFrom, setFilterDateFrom] = useState("");
-  const [filterDateTo, setFilterDateTo] = useState("");
-
-  useEffect(() => {
-    fetchClaims();
-  }, []);
-
-  useEffect(() => {
-    applyFilters();
-  }, [claims, filterStatus, filterCategory, filterUser, filterDateFrom, filterDateTo]);
-
-  const fetchClaims = async () => {
+  const fetchClaims = useCallback(async (signal) => {
+    setLoading(true);
+    setError(false);
     try {
-      const res = await api.get("/api/claims", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setClaims(res.data);
-      setFilteredClaims(res.data);
-    } catch (err) {
-      console.error("Error al cargar reclamos:", err);
+      const { data } = await api.get("/api/claims", { signal, params: { page, size: LIST_PAGE_SIZE } });
+      setClaims(data);
+    } catch {
+      if (!signal?.aborted) setError(true);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, [page]);
 
-  const applyFilters = () => {
-    let filtered = [...claims];
+  useEffect(() => {
+    const request = new AbortController();
+    fetchClaims(request.signal);
+    return () => request.abort();
+  }, [fetchClaims]);
 
-    if (filterStatus)
-      filtered = filtered.filter(
-        (c) => c.estado?.nombre === filterStatus
-      );
+  const changeFilter = (name, value) => setFilters((current) => ({ ...current, [name]: value }));
 
-    if (filterCategory)
-      filtered = filtered.filter(
-        (c) => c.categoria?.nombre === filterCategory
-      );
+  const filtered = claims.filter((claim) => (
+    (!filters.status || claim.estado?.nombre === filters.status) &&
+    (!filters.category || claim.categoria?.nombre === filters.category) &&
+    (!filters.user || claim.usuario?.nombre?.toLowerCase().includes(filters.user.toLowerCase())) &&
+    (!filters.from || new Date(claim.fechaCreacion) >= new Date(filters.from)) &&
+    (!filters.to || new Date(claim.fechaCreacion) <= new Date(filters.to))
+  ));
+  const categories = [...new Set(claims.map(({ categoria }) => categoria?.nombre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es-AR"));
+  const chartData = statuses.map((name) => ({ name, value: claims.filter(({ estado }) => estado?.nombre === name).length }));
+  const metrics = [{ label: "Reclamos en esta página", value: claims.length }, ...chartData.map(({ name, value }) => ({ label: name, value }))];
 
-    if (filterUser)
-      filtered = filtered.filter((c) =>
-        c.usuario?.email?.toLowerCase().includes(filterUser.toLowerCase())
-      );
+  function closeEditor() {
+    setSelectedClaim(null);
+    setNewStatus("");
+    setDescription("");
+  }
 
-    if (filterDateFrom)
-      filtered = filtered.filter(
-        (c) => new Date(c.fechaCreacion) >= new Date(filterDateFrom)
-      );
+  async function handleStatusUpdate(event) {
+    event.preventDefault();
+    if (!selectedClaim || !newStatus || saving) return;
 
-    if (filterDateTo)
-      filtered = filtered.filter(
-        (c) => new Date(c.fechaCreacion) <= new Date(filterDateTo)
-      );
-
-    setFilteredClaims(filtered);
-  };
-
-  const handleStatusUpdate = async () => {
-    if (!selectedClaim || !newStatus) {
-      alert("Selecciona un reclamo y un estado nuevo");
-      return;
-    }
-
+    setSaving(true);
     try {
       await api.put(
-        `/api/claims/${selectedClaim}/status`,
-        { estadoNombre: newStatus, descripcion: description },
-        { headers: { Authorization: `Bearer ${token}` } }
+        `/api/claims/${selectedClaim.id}/status`,
+        { estadoNombre: newStatus, descripcion: description, version: selectedClaim.version },
+        { headers: { Authorization: `Bearer ${token}` } },
       );
-      alert("Estado actualizado correctamente ✅");
-      setSelectedClaim(null);
-      setNewStatus("");
-      setDescription("");
+      closeEditor();
+      showToast("Estado actualizado.", "success");
       fetchClaims();
-    } catch (err) {
-      console.error("Error al actualizar estado:", err);
-      alert("Error al actualizar el estado ❌");
+    } catch (error) {
+      if (isVersionConflict(error)) {
+        closeEditor();
+        await fetchClaims();
+      }
+      showToast(apiErrorMessage(error, "No pudimos actualizar el estado."), "error");
+    } finally {
+      setSaving(false);
     }
-  };
-
-  // 📊 Calcular métricas
-  const getMetrics = () => {
-    const total = claims.length;
-    const pendientes = claims.filter((c) => c.estado?.nombre === "Pendiente").length;
-    const enProceso = claims.filter((c) => c.estado?.nombre === "En Proceso").length;
-    const resueltos = claims.filter((c) => c.estado?.nombre === "Resuelto").length;
-    const rechazados = claims.filter((c) => c.estado?.nombre === "Rechazado").length;
-
-    return { total, pendientes, enProceso, resueltos, rechazados };
-  };
-
-  const metrics = getMetrics();
-
-  const chartData = [
-    { name: "Pendiente", value: metrics.pendientes },
-    { name: "En Proceso", value: metrics.enProceso },
-    { name: "Resuelto", value: metrics.resueltos },
-    { name: "Rechazado", value: metrics.rechazados },
-  ];
-
-  const COLORS = ["#FACC15", "#3B82F6", "#22C55E", "#EF4444"];
-
-  const getStatusColor = (status) => {
-    const colors = {
-      Pendiente: "bg-yellow-100 text-yellow-800",
-      "En Proceso": "bg-blue-100 text-blue-800",
-      Resuelto: "bg-green-100 text-green-800",
-      Rechazado: "bg-red-100 text-red-800",
-    };
-    return colors[status] || "bg-gray-100 text-gray-800";
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    );
   }
 
   return (
-    <div className="space-y-8 bg-gradient-to-br from-blue-50 via-white to-green-50 p-6 rounded-xl shadow-sm">
-
-      {/* 🏙️ Encabezado */}
-      <div className="bg-white rounded-xl shadow-md border border-blue-100 p-6">
-        <h1 className="text-2xl font-semibold text-blue-700 mb-2">
-          Panel del Operador
-        </h1>
-        <p className="text-gray-600">
-          Gestiona los reclamos urbanos, aplica filtros, cambia estados o revisa el historial.
-        </p>
-      </div>
-
-      {/* 📈 Métricas */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        {[
-          { label: "Pendientes", value: metrics.pendientes, color: "yellow" },
-          { label: "En Proceso", value: metrics.enProceso, color: "blue" },
-          { label: "Resueltos", value: metrics.resueltos, color: "green" },
-          { label: "Rechazados", value: metrics.rechazados, color: "red" },
-          { label: "Total", value: metrics.total, color: "gray" },
-        ].map((m) => (
-          <div
-            key={m.label}
-            className={`bg-${m.color}-100 border border-${m.color}-300 rounded-xl p-4 text-center shadow-sm`}
-          >
-            <h3 className={`text-${m.color}-800 font-semibold text-lg`}>
-              {m.label}
-            </h3>
-            <p className={`text-2xl font-bold text-${m.color}-700`}>{m.value}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* 🥧 Gráfico */}
-      <div className="bg-white rounded-xl shadow-md border border-blue-100 p-6">
-        <h2 className="text-lg font-semibold text-blue-700 mb-4">
-          Distribución de Reclamos por Estado
-        </h2>
-
-        {/* 🔵 FIX: Altura fija → NO más errores */}
-        <div className="h-[250px] w-full">
-          <ResponsiveContainer width="100%" height={250}>
-            <PieChart>
-              <Pie
-                data={chartData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                outerRadius={80}
-                label
-              >
-                {chartData.map((entry, index) => (
-                  <Cell key={index} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
+    <div className="space-y-6">
+      <PageHeading title="Panel de operación" description="Filtrá reclamos, actualizá su estado y consultá el historial." />
+      {loading ? <LoadingState label="Cargando reclamos…" /> : error ? (
+        <div className="cf-panel" role="alert">
+          <EmptyState icon={CircleAlert} title="No pudimos cargar los reclamos" action={<Button onClick={() => fetchClaims()}>Reintentar</Button>} />
         </div>
-      </div>
-
-      {/* 🔍 Filtros */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-        <h2 className="text-xl font-semibold text-blue-700 mb-6 flex items-center gap-2">
-          🔍 Filtros de búsqueda
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Estado
-            </label>
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="border border-gray-300 rounded-md w-full p-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="">Todos</option>
-              <option value="Pendiente">Pendiente</option>
-              <option value="En Proceso">En Proceso</option>
-              <option value="Resuelto">Resuelto</option>
-              <option value="Rechazado">Rechazado</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Categoría
-            </label>
-            <input
-              type="text"
-              value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
-              placeholder="Ej: Alumbrado..."
-              className="border border-gray-300 rounded-md w-full p-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Usuario
-            </label>
-            <input
-              type="text"
-              value={filterUser}
-              onChange={(e) => setFilterUser(e.target.value)}
-              placeholder="Correo o nombre"
-              className="border border-gray-300 rounded-md w-full p-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Fecha desde
-            </label>
-            <input
-              type="date"
-              value={filterDateFrom}
-              onChange={(e) => setFilterDateFrom(e.target.value)}
-              className="border border-gray-300 rounded-md w-full p-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Fecha hasta
-            </label>
-            <input
-              type="date"
-              value={filterDateTo}
-              onChange={(e) => setFilterDateTo(e.target.value)}
-              className="border border-gray-300 rounded-md w-full p-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end mt-6 gap-3">
-          <Button onClick={applyFilters}>Aplicar filtros</Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setFilterStatus("");
-              setFilterCategory("");
-              setFilterUser("");
-              setFilterDateFrom("");
-              setFilterDateTo("");
-              setFilteredClaims(claims);
-            }}
-          >
-            Limpiar filtros
-          </Button>
-        </div>
-      </div>
-
-      {/* 🧾 Tabla */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6 overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-blue-50">
-            <tr>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-blue-800 uppercase">ID</th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-blue-800 uppercase">Título</th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-blue-800 uppercase">Categoría</th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-blue-800 uppercase">Usuario</th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-blue-800 uppercase">Fecha</th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-blue-800 uppercase">Estado</th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-blue-800 uppercase">Acciones</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {filteredClaims.map((claim) => (
-              <tr
-                key={claim.id}
-                className="hover:bg-blue-50 transition-colors duration-200"
-              >
-                <td className="px-4 py-2 text-sm">{claim.id}</td>
-                <td className="px-4 py-2 text-sm font-medium text-gray-900">
-                  {claim.titulo}
-                </td>
-                <td className="px-4 py-2 text-sm text-gray-700">
-                  {claim.categoria?.nombre || "Sin categoría"}
-                </td>
-                <td className="px-4 py-2 text-sm text-gray-700">
-                  {claim.usuario?.email || claim.usuario?.nombre || "Desconocido"}
-                </td>
-                <td className="px-4 py-2 text-sm text-gray-700">
-                  {new Date(claim.fechaCreacion).toLocaleDateString("es-AR")}
-                </td>
-                <td className="px-4 py-2 text-sm">
-                  <span
-                    className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(
-                      claim.estado?.nombre
-                    )}`}
-                  >
-                    {claim.estado?.nombre}
-                  </span>
-                </td>
-                <td className="px-4 py-2 text-sm space-x-3">
-                  <button
-                    onClick={() => setSelectedClaim(claim.id)}
-                    className="text-blue-600 hover:underline font-medium"
-                  >
-                    Cambiar estado
-                  </button>
-                  <button
-                    onClick={() => setHistoryClaim(claim.id)}
-                    className="text-gray-600 hover:underline"
-                  >
-                    Ver historial
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* ✏️ Formulario de cambio de estado */}
-      {selectedClaim && (
-        <div className="bg-white rounded-xl shadow-md border border-blue-100 p-6">
-          <h2 className="text-lg font-semibold text-blue-700 mb-4">
-            Actualizar Estado del Reclamo #{selectedClaim}
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Nuevo Estado
-              </label>
-              <select
-                value={newStatus}
-                onChange={(e) => setNewStatus(e.target.value)}
-                className="border border-gray-300 rounded-md w-full p-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="">Seleccionar...</option>
-                <option value="Pendiente">Pendiente</option>
-                <option value="En Proceso">En Proceso</option>
-                <option value="Resuelto">Resuelto</option>
-                <option value="Rechazado">Rechazado</option>
-              </select>
+      ) : (
+        <>
+          <MetricStrip items={metrics} />
+          <section className="cf-panel overflow-hidden" aria-labelledby="reclamos-operacion">
+            <div className="cf-panel-title">
+              <h2 id="reclamos-operacion">Reclamos</h2>
+              <p className="text-sm text-gray-600" role="status">{filtered.length} de {claims.length}</p>
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Descripción (opcional)
+            <fieldset className="cf-operator-filters" aria-label="Filtrar reclamos">
+              <label>
+                Estado
+                <select value={filters.status} onChange={(event) => changeFilter("status", event.target.value)}>
+                  <option value="">Todos</option>
+                  <StatusOptions />
+                </select>
               </label>
-              <textarea
-                rows="3"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="border border-gray-300 rounded-md w-full p-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Ej: Se envió cuadrilla a revisar..."
-              ></textarea>
-            </div>
-          </div>
-
-          <div className="flex justify-end mt-4 gap-3">
-            <Button onClick={handleStatusUpdate}>Guardar Cambios</Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setSelectedClaim(null);
-                setNewStatus("");
-                setDescription("");
-              }}
-            >
-              Cancelar
-            </Button>
-          </div>
-        </div>
+              <label>
+                Categoría
+                <select value={filters.category} onChange={(event) => changeFilter("category", event.target.value)}>
+                  <option value="">Todas</option>
+                  {categories.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+              <FormInput label="Nombre del usuario" value={filters.user} onChange={(event) => changeFilter("user", event.target.value)} />
+              <FormInput label="Desde" type="date" value={filters.from} onChange={(event) => changeFilter("from", event.target.value)} />
+              <FormInput label="Hasta" type="date" value={filters.to} onChange={(event) => changeFilter("to", event.target.value)} />
+              {Object.values(filters).some(Boolean) && (
+                <Button variant="secondary" size="sm" onClick={() => setFilters(initialFilters)}>Limpiar filtros</Button>
+              )}
+            </fieldset>
+            {filtered.length === 0 ? <EmptyState title="No hay reclamos que mostrar" description="Probá con otros filtros para ampliar la búsqueda." /> : (
+              <div className="cf-table-scroll" role="region" aria-label="Tabla de reclamos" tabIndex={0}>
+                <table className="cf-table">
+                  <thead>
+                    <tr>{["ID", "Título", "Categoría", "Usuario", "Fecha", "Estado", "Acciones"].map((label) => <th key={label} scope="col">{label}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((claim) => (
+                      <tr key={claim.id}>
+                        <td>{claim.id}</td>
+                        <td className="font-bold">{claim.titulo}</td>
+                        <td>{claim.categoria?.nombre || "Sin categoría"}</td>
+                        <td>{claim.usuario?.nombre || "Desconocido"}</td>
+                        <td>{new Date(claim.fechaCreacion).toLocaleDateString("es-AR")}</td>
+                        <td><StatusBadge status={claim.estado?.nombre} /></td>
+                        <td>
+                          <div className="flex flex-wrap gap-2">
+                            <Button variant="secondary" size="sm" onClick={() => { closeEditor(); setSelectedClaim(claim); }}>Cambiar estado</Button>
+                            <button className="cf-icon-button" type="button" aria-label={`Ver historial del reclamo ${claim.id}`} onClick={() => setHistoryClaim(claim.id)}>
+                              <History size={19} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <ListPagination page={page} rows={claims.length} onPageChange={setPage} />
+          </section>
+          {selectedClaim && (
+            <section className="cf-panel p-4 sm:p-6" aria-labelledby="actualizar-estado">
+              <h2 id="actualizar-estado" className="mb-4 text-xl font-bold">Actualizar estado del reclamo #{selectedClaim.id}</h2>
+              <form className="space-y-4" onSubmit={handleStatusUpdate}>
+                <label className="grid gap-1 text-sm font-bold">
+                  Nuevo estado
+                  <select autoFocus required className="cf-select" value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>
+                    <option value="">Seleccioná un estado</option>
+                    <StatusOptions />
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-bold">
+                  Descripción (opcional)
+                  <textarea maxLength={500} rows={3} className="cf-select font-normal" value={description} onChange={(event) => setDescription(event.target.value)} />
+                </label>
+                <div className="cf-actions">
+                  <Button loading={saving} type="submit">Guardar cambios</Button>
+                  <Button disabled={saving} variant="secondary" onClick={closeEditor}>Cancelar</Button>
+                </div>
+              </form>
+            </section>
+          )}
+          <section className="cf-panel p-4 sm:p-6" aria-labelledby="distribucion">
+            <h2 id="distribucion" className="text-lg font-bold">Distribución por estado</h2>
+            {claims.length ? (
+              <div className="h-[230px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={chartData} nameKey="name" dataKey="value" innerRadius={38} outerRadius={72} isAnimationActive={false}>
+                      {chartData.map(({ name }, index) => <Cell key={name} fill={colors[index]} />)}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            ) : <p className="mt-2 text-gray-600">Todavía no hay reclamos para graficar.</p>}
+          </section>
+        </>
       )}
-
-      {/* 📜 Historial */}
-      {historyClaim && (
-        <ClaimHistory claimId={historyClaim} onClose={() => setHistoryClaim(null)} />
-      )}
+      {historyClaim && <ClaimHistory claimId={historyClaim} onClose={() => setHistoryClaim(null)} />}
     </div>
   );
-};
-
-export default DashboardOperator;
+}

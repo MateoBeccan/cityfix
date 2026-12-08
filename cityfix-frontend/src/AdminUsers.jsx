@@ -1,13 +1,16 @@
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import api from "./axios";
+import { useState, useEffect, useCallback } from "react";
+import { motion as Motion } from "framer-motion";
+import api, { apiErrorMessage } from "./axios";
+import ListPagination, { LIST_PAGE_SIZE } from "./components/ListPagination";
 import Button from "./Button";
 import FormInput from "./FormInput";
 import Alert from "./Alert";
+import { LoadingState } from "./components/Workspace";
 
 const AdminUsers = () => {
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
@@ -20,20 +23,24 @@ const AdminUsers = () => {
   const [alert, setAlert] = useState(null);
 
   useEffect(() => {
-    fetchUsers();
     fetchRoles();
   }, []);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
+    setLoading(true);
     try {
-      const response = await api.get("/api/users");
+      const response = await api.get("/api/users", { params: { page, size: LIST_PAGE_SIZE } });
       setUsers(response.data);
-    } catch (error) {
+    } catch {
       setAlert({ type: "error", message: "Error al cargar usuarios" });
     } finally {
       setLoading(false);
     }
-  };
+  }, [page]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const fetchRoles = async () => {
     try {
@@ -60,12 +67,14 @@ const AdminUsers = () => {
         });
         setAlert({ type: "success", message: "Usuario actualizado correctamente" });
       } else {
+        const selectedRole = roles.find(({ id }) => String(id) === String(formData.roleId));
         const registerData = {
           nombre: formData.nombre,
           email: formData.email,
           password: formData.password,
+          roleName: selectedRole?.nombre || "CIUDADANO",
         };
-        await api.post("/api/auth/register", registerData);
+        await api.post("/api/users/create-with-role", registerData);
         setAlert({ type: "success", message: "Usuario creado correctamente" });
       }
       resetForm();
@@ -73,7 +82,7 @@ const AdminUsers = () => {
     } catch (error) {
       setAlert({
         type: "error",
-        message: error.response?.data?.message || "Error al guardar usuario",
+        message: apiErrorMessage(error, "No pudimos guardar el usuario."),
       });
     }
   };
@@ -106,39 +115,34 @@ const AdminUsers = () => {
     setShowForm(false);
   };
 
-  if (loading)
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin h-12 w-12 border-b-4 border-blue-600 rounded-full"></div>
-      </div>
-    );
+  if (loading) return <LoadingState label="Cargando datos de gestión…" />;
 
   return (
-    <motion.div
-      className="space-y-8 bg-gradient-to-br from-blue-50 via-white to-green-50 min-h-screen p-8 rounded-xl"
+    <Motion.div
+      className="space-y-6"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.6 }}
     >
       {/* 🔹 Header */}
-      <motion.div
-        className="bg-white/80 backdrop-blur-md border border-blue-100 rounded-2xl shadow-lg p-8 flex justify-between items-center"
+      <Motion.div
+        className="cf-page-heading"
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
       >
         <div>
-          <h1 className="text-3xl font-bold text-blue-700 mb-1">Gestión de Usuarios</h1>
+          <h1>Gestión de Usuarios</h1>
           <p className="text-gray-600">Administra los usuarios del sistema</p>
         </div>
-        <motion.button
+        <Motion.button
           onClick={() => setShowForm(true)}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg shadow-md"
+          className="cf-button"
         >
           Nuevo Usuario
-        </motion.button>
-      </motion.div>
+        </Motion.button>
+      </Motion.div>
 
       {alert && (
         <Alert
@@ -150,13 +154,13 @@ const AdminUsers = () => {
 
       {/* 🧾 Formulario */}
       {showForm && (
-        <motion.div
-          className="bg-white/90 backdrop-blur-md border border-gray-200 rounded-2xl shadow-md p-8"
+        <Motion.div
+          className="cf-panel p-4 sm:p-6"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          <h2 className="text-xl font-semibold text-blue-700 mb-4">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">
             {editingUser ? "Editar Usuario" : "Nuevo Usuario"}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -182,11 +186,11 @@ const AdminUsers = () => {
                 required={!editingUser}
               />
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="admin-user-role" className="block text-sm font-medium text-gray-700 mb-1">
                   Rol
                 </label>
                 <select
-                  value={formData.roleId}
+                  id="admin-user-role" value={formData.roleId}
                   onChange={(e) =>
                     setFormData({ ...formData, roleId: e.target.value })
                   }
@@ -209,37 +213,37 @@ const AdminUsers = () => {
               </Button>
             </div>
           </form>
-        </motion.div>
+        </Motion.div>
       )}
 
       {/* 📋 Tabla */}
-      <motion.div
-        className="bg-white/80 backdrop-blur-md border border-gray-200 rounded-2xl shadow-lg overflow-hidden"
+      <Motion.div
+        className="cf-panel overflow-hidden"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.2 }}
       >
-        <div className="overflow-x-auto">
+        <div className="cf-table-scroll" role="region" aria-label="Resultados de gestión" tabIndex={0}>
           <table className="w-full">
             <thead className="bg-blue-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Usuario
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Email
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Rol
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase">
                   Acciones
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {users.map((u) => (
-                <motion.tr
+                <Motion.tr
                   key={u.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -261,16 +265,17 @@ const AdminUsers = () => {
                       Eliminar
                     </Button>
                   </td>
-                </motion.tr>
+                </Motion.tr>
               ))}
             </tbody>
           </table>
         </div>
-      </motion.div>
+      </Motion.div>
 
+      <ListPagination page={page} rows={users.length} onPageChange={setPage} />
       {users.length === 0 && (
-        <motion.div
-          className="bg-white/80 rounded-2xl p-12 text-center shadow-md"
+        <Motion.div
+          className="cf-panel cf-empty"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
         >
@@ -280,9 +285,9 @@ const AdminUsers = () => {
           </h3>
           <p className="text-gray-600 mb-4">Comienza creando el primer usuario</p>
           <Button onClick={() => setShowForm(true)}>Crear Usuario</Button>
-        </motion.div>
+        </Motion.div>
       )}
-    </motion.div>
+    </Motion.div>
   );
 };
 

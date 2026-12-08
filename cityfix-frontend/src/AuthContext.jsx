@@ -1,135 +1,106 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import api from "./axios";
-import { jwtDecode } from "jwt-decode";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import api, { apiErrorMessage } from "./axios";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within an AuthProvider");
-  return context;
-};
+// The hook and provider intentionally share this context.
+// eslint-disable-next-line react-refresh/only-export-components
+export const useAuth = () => useContext(AuthContext);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem("user");
-    return stored ? JSON.parse(stored) : null;
-  });
+const accountView = (account) => ({ ...account, role: account.role?.nombre });
 
-  const [token, setToken] = useState(localStorage.getItem("token"));
-  const [loading, setLoading] = useState(true);
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(() => localStorage.getItem("token"));
+  const [loading, setLoading] = useState(Boolean(token));
 
-  // 🔹 Guardar usuario actualizado
-  const updateUserData = (newData) => {
-    setUser(newData);
-    localStorage.setItem("user", JSON.stringify(newData));
-  };
-
-  // ============================================================
-  // 🔥 RESTAURAR SESIÓN DESDE JWT COMPLETO
-  // ============================================================
-  useEffect(() => {
-    if (token) {
-      try {
-        const decoded = jwtDecode(token);
-
-        // Los datos ya vienen directamente del backend
-        const newUser = {
-          id: decoded.id,
-          email: decoded.email || decoded.sub,
-          nombre: decoded.nombre || decoded.email?.split("@")[0],
-          role: decoded.role?.replace("ROLE_", "") ?? "CIUDADANO",
-        };
-
-        setUser(newUser);
-        localStorage.setItem("user", JSON.stringify(newUser));
-
-        api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-      } catch (error) {
-        console.warn("Error decoding token:", error);
-        logout();
-      }
-    }
-
-    setLoading(false);
-  }, [token]);
-
-  // ============================================================
-  // 🔹 LOGIN
-  // ============================================================
-  const login = async (email, password) => {
-    try {
-      const res = await api.post("/api/auth/login", { email, password });
-      const newToken = res.data.token;
-
-      setToken(newToken);
-      localStorage.setItem("token", newToken);
-
-      const decoded = jwtDecode(newToken);
-
-      const newUser = {
-        id: decoded.id,
-        email: decoded.email || decoded.sub,
-        nombre: decoded.nombre || decoded.email?.split("@")[0],
-        role: decoded.role?.replace("ROLE_", "") ?? "CIUDADANO",
-      };
-
-      setUser(newUser);
-      localStorage.setItem("user", JSON.stringify(newUser));
-
-      api.defaults.headers.common["Authorization"] = `Bearer ${newToken}`;
-
-      return { success: true };
-    } catch (error) {
-      if (error.response?.status === 401) {
-        const backendError = error.response.data?.error?.toLowerCase() || "";
-
-        if (backendError.includes("bad credentials"))
-          return { success: false, error: "invalid_credentials" };
-
-        if (backendError.includes("user not found"))
-          return { success: false, error: "user_not_found" };
-
-        if (backendError.includes("user disabled"))
-          return { success: false, error: "user_disabled" };
-
-        return { success: false, error: "invalid_credentials" };
-      }
-
-      return { success: false, error: "network_error" };
-    }
-  };
-
-  // ============================================================
-  // 🔹 LOGOUT
-  // ============================================================
-  const logout = (redirectTo = "/") => {
-    setToken(null);
-    setUser(null);
+  const clearSession = useCallback(() => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-    delete api.defaults.headers.common["Authorization"];
-    
-    // Redirigir después de limpiar el estado
-    setTimeout(() => {
-      window.location.href = redirectTo;
-    }, 100);
-  };
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const logout = useCallback((redirectTo = "/") => {
+    clearSession();
+    window.location.assign(redirectTo);
+  }, [clearSession]);
+
+  useEffect(() => {
+    let active = true;
+    let pending;
+
+    function refreshSession() {
+      const currentToken = localStorage.getItem("token");
+      if (!currentToken || pending) return pending;
+
+      pending = api.get("/api/users/me").then(({ data }) => {
+        if (active && localStorage.getItem("token") === currentToken) {
+          setUser(accountView(data));
+          setToken(currentToken);
+        }
+      }).catch((error) => {
+        if (active && localStorage.getItem("token") === currentToken && error.response?.status === 401) {
+          clearSession();
+        }
+      }).finally(() => {
+        pending = undefined;
+        if (active) setLoading(false);
+      });
+      return pending;
+    }
+
+    function syncSession() {
+      const current = localStorage.getItem("token");
+      if (!current) {
+        setToken(null);
+        setUser(null);
+        setLoading(false);
+      } else if (current !== token) {
+        setToken(current);
+        setUser(null);
+        setLoading(true);
+      }
+    }
+
+    if (token) refreshSession();
+    window.addEventListener("cityfix:session-change", syncSession);
+    window.addEventListener("cityfix:refresh-session", refreshSession);
+    window.addEventListener("focus", refreshSession);
+    window.addEventListener("storage", syncSession);
+    return () => {
+      active = false;
+      window.removeEventListener("cityfix:session-change", syncSession);
+      window.removeEventListener("cityfix:refresh-session", refreshSession);
+      window.removeEventListener("focus", refreshSession);
+      window.removeEventListener("storage", syncSession);
+    };
+  }, [clearSession, token]);
+
+  async function login(email, password) {
+    try {
+      const { data } = await api.post("/api/auth/login", { email, password });
+      localStorage.setItem("token", data.token);
+      const { data: account } = await api.get("/api/users/me");
+      setToken(data.token);
+      setUser(accountView(account));
+      return { success: true };
+    } catch (error) {
+      clearSession();
+      return {
+        success: false,
+        message: error.response?.status === 401
+          ? "Credenciales incorrectas. Verificá tu correo y contraseña."
+          : apiErrorMessage(error, "No pudimos iniciar sesión. Volvé a intentarlo."),
+      };
+    }
+  }
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        login,
-        logout,
-        updateUserData,
-        loading,
-        isAuthenticated: !!user,
-      }}
-    >
+    <AuthContext.Provider value={{
+      user, token, login, logout, updateUserData: setUser, loading, isAuthenticated: Boolean(user),
+    }}>
       {children}
     </AuthContext.Provider>
   );
-};
+}

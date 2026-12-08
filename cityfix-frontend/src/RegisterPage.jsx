@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from './axios';
+import api, { apiErrorMessage } from './axios';
 import Button from './Button';
 import FormInput from './FormInput';
-import logoCityFix from './assets/logo_cityfix.png';
+import Navbar from './Navbar';
+import Footer from './Footer';
+import { CheckCircle2 } from 'lucide-react';
 
 
 const RegisterPage = () => {
@@ -45,110 +47,48 @@ const RegisterPage = () => {
       setSuccess(true);
       setTimeout(() => navigate('/login'), 1500);
     } catch (error) {
-      setError(error.response?.data?.message || 'Error al registrar usuario');
+      setError(apiErrorMessage(error, 'No pudimos crear la cuenta.'));
     } finally {
       setLoading(false);
     }
   };
 
-  if (success) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full">
-          <div className="bg-white rounded-xl shadow-sm p-6 text-center">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-green-600 text-2xl">✅</span>
-            </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">¡Registro Exitoso!</h2>
-            <p className="text-gray-600">Tu cuenta ha sido creada. Serás redirigido al login...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        <div className="bg-white rounded-xl shadow-sm p-6">
-          <div className="text-center mb-8">
-            <div className="w-20 h-20 mx-auto mb-4">
-              <img
-                src={logoCityFix}
-                alt="CityFix Logo"
-                className="w-full h-full object-contain"
-              />
+    <div className="cf-shell">
+      <Navbar />
+      <main className="cf-auth" id="contenido" tabIndex={-1}>
+        <div className="cf-panel">
+          {success ? (
+            <div className="cf-empty" role="status">
+              <CheckCircle2 size={32} className="text-green-800" aria-hidden="true" />
+              <h1 className="text-2xl font-bold">Cuenta creada</h1>
+              <p>Ya podés iniciar sesión en CityFix.</p>
+              <Link to="/login" className="cf-button">Iniciar sesión</Link>
             </div>
-
-            <h1 className="text-2xl font-semibold text-gray-900">Crear Cuenta</h1>
-            <p className="text-gray-600 mt-2">Únete a CityFix</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <FormInput
-              label="Nombre Completo"
-              name="nombre"
-              value={formData.nombre}
-              onChange={handleChange}
-              required
-              placeholder="Tu nombre completo"
-            />
-
-            <FormInput
-              label="Correo Electrónico"
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              placeholder="ejemplo@correo.com"
-            />
-
-            <FormInput
-              label="Contraseña"
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              placeholder="Mínimo 6 caracteres"
-            />
-
-            <FormInput
-              label="Confirmar Contraseña"
-              type="password"
-              name="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              required
-              placeholder="Repite tu contraseña"
-            />
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                <p className="text-red-800 text-sm">{error}</p>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              loading={loading}
-              className="w-full"
-            >
-              Crear Cuenta
-            </Button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-sm text-gray-600">
-              ¿Ya tienes cuenta?{' '}
-              <Link to="/login" className="text-blue-600 hover:text-blue-700 font-medium">
-                Inicia sesión
-              </Link>
-            </p>
-          </div>
+          ) : (
+            <>
+              <header className="cf-auth-heading">
+                <h1>Crear una cuenta</h1>
+                <p>Registrate para enviar y seguir tus reclamos.</p>
+              </header>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <FormInput label="Nombre completo" name="nombre" autoComplete="name" value={formData.nombre} onChange={handleChange} required />
+                <FormInput label="Correo electrónico" type="email" name="email" autoComplete="email" value={formData.email} onChange={handleChange} required />
+                <FormInput label="Contraseña" type="password" name="password" autoComplete="new-password" value={formData.password} onChange={handleChange} required />
+                <FormInput label="Confirmá la contraseña" type="password" name="confirmPassword" autoComplete="new-password" value={formData.confirmPassword} onChange={handleChange} required />
+                {error && <p className="cf-error" role="alert">{error}</p>}
+                <Button type="submit" loading={loading} className="w-full" size="lg">
+                  {loading ? "Creando cuenta…" : "Crear cuenta"}
+                </Button>
+              </form>
+              <p className="mt-5 text-sm text-gray-600">
+                ¿Ya tenés cuenta? <Link to="/login" className="cf-text-link">Iniciá sesión</Link>
+              </p>
+            </>
+          )}
         </div>
-      </div>
+      </main>
+      <Footer />
     </div>
   );
 };

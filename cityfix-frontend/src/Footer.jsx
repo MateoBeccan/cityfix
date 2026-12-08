@@ -1,12 +1,13 @@
-const Footer = () => {
+import { Link } from "react-router-dom";
+
+export default function Footer() {
   return (
-    <footer className="bg-white border-t border-gray-200 mt-10 py-6">
-      <div className="max-w-7xl mx-auto text-center text-sm text-gray-500">
-        © {new Date().getFullYear()} CityFix — Plataforma de Reclamos Urbanos <br />
-        Desarrollado por <span className="text-blue-600 font-semibold">Mateo Beccan</span>
+    <footer className="cf-footer">
+      <div className="cf-container cf-footer-inner">
+        <span><strong>CityFix</strong> <span>· Gestión de reclamos urbanos</span></span>
+        <Link to="/feed">Reclamos públicos</Link>
+        <span>Desarrollado por Mateo Beccan</span>
       </div>
     </footer>
   );
-};
-
-export default Footer;
+}
